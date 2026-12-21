@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img">
+  <defs>
+    <linearGradient id="bgp6" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#26262C"/>
+      <stop offset="1" stop-color="#131317"/>
+    </linearGradient>
+    <radialGradient id="glowp6" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#2AABEE" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#2AABEE" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bodyp6" x1="0" y1="0" x2="0.45" y2="1">
+      <stop offset="0" stop-color="#8C8C99"/>
+      <stop offset="1" stop-color="#2A2A32"/>
+    </linearGradient>
+    <linearGradient id="metalp6" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#B9B9C6"/>
+      <stop offset="0.5" stop-color="#2A2A31"/>
+      <stop offset="1" stop-color="#3A3A44"/>
+    </linearGradient>
+    <linearGradient id="sheenp6" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.30"/>
+      <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="softp6" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="26" stdDeviation="22" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+  <rect width="800" height="600" fill="url(#bgp6)"/>
+  <circle cx="620" cy="138" r="210" fill="url(#glowp6)"/>
+  <!-- Мягкое световое пятно за товаром: отделяет объект от фона -->
+  <ellipse cx="400" cy="330" rx="270" ry="230" fill="#FFFFFF" opacity="0.045"/>
+  <ellipse cx="400" cy="518" rx="215" ry="24" fill="#000000" opacity="0.55"/>
+  <g filter="url(#softp6)">
+    <path d="M330 176h140l-14 236c-1 22-18 38-40 38h-32c-22 0-39-16-40-38z" fill="url(#bodytumbler)"/>
+    <path d="M330 176h140l-3 46H333z" fill="#121216" opacity="0.5"/>
+    <path d="M324 168h152v20a10 10 0 0 1-10 10H334a10 10 0 0 1-10-10z" fill="url(#metaltumbler)"/>
+    <path d="M344 176h22l-12 240" stroke="#FFFFFF" stroke-width="7" opacity="0.13" stroke-linecap="round"/>
+    <rect x="352" y="300" width="96" height="72" rx="12" fill="#141417" opacity="0.9"/>
+    <path d="M372 336h34M410 336h18" stroke="#9CA3AF" stroke-width="5" stroke-linecap="round" opacity="0.75"/>
+    <rect x="356" y="462" width="88" height="8" rx="4" fill="#2AABEE" opacity="0.65"/>
+  </g>
+</svg>

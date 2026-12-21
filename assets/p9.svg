@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img">
+  <defs>
+    <linearGradient id="bgp9" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#26262C"/>
+      <stop offset="1" stop-color="#131317"/>
+    </linearGradient>
+    <radialGradient id="glowp9" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#2AABEE" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#2AABEE" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bodyp9" x1="0" y1="0" x2="0.45" y2="1">
+      <stop offset="0" stop-color="#8C8C99"/>
+      <stop offset="1" stop-color="#2A2A32"/>
+    </linearGradient>
+    <linearGradient id="metalp9" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#B9B9C6"/>
+      <stop offset="0.5" stop-color="#2A2A31"/>
+      <stop offset="1" stop-color="#3A3A44"/>
+    </linearGradient>
+    <linearGradient id="sheenp9" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.30"/>
+      <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="softp9" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="26" stdDeviation="22" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+  <rect width="800" height="600" fill="url(#bgp9)"/>
+  <circle cx="628" cy="146" r="210" fill="url(#glowp9)"/>
+  <!-- Мягкое световое пятно за товаром: отделяет объект от фона -->
+  <ellipse cx="400" cy="330" rx="270" ry="230" fill="#FFFFFF" opacity="0.045"/>
+  <ellipse cx="400" cy="518" rx="215" ry="24" fill="#000000" opacity="0.55"/>
+  <g filter="url(#softp9)">
+    <path d="M286 262l134-54 134 54-134 54z" fill="url(#metalorganizer)"/>
+    <path d="M286 262v186l134 54V316z" fill="url(#bodyorganizer)"/>
+    <path d="M420 316v186l134-54V262z" fill="#2E2E36"/>
+    <path d="M420 316v186l134-54V262z" fill="url(#sheenorganizer)" opacity="0.5"/>
+    <path d="M353 235v186l134 54" fill="none" stroke="#0A0A0C" stroke-width="4" opacity="0.7"/>
+    <path d="M286 322l134 54 134-54" fill="none" stroke="#0A0A0C" stroke-width="4" opacity="0.5"/>
+    <rect x="352" y="380" width="68" height="34" rx="9" fill="#1E1E24" stroke="#5A5A68" stroke-width="2"/>
+    <path d="M366 397h40" stroke="#2AABEE" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="330" cy="300" r="7" fill="#2AABEE" opacity="0.7"/>
+    <circle cx="510" cy="300" r="7" fill="#2AABEE" opacity="0.7"/>
+  </g>
+</svg>

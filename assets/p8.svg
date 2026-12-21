@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img">
+  <defs>
+    <linearGradient id="bgp8" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#26262C"/>
+      <stop offset="1" stop-color="#131317"/>
+    </linearGradient>
+    <radialGradient id="glowp8" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#2AABEE" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#2AABEE" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bodyp8" x1="0" y1="0" x2="0.45" y2="1">
+      <stop offset="0" stop-color="#8C8C99"/>
+      <stop offset="1" stop-color="#2A2A32"/>
+    </linearGradient>
+    <linearGradient id="metalp8" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#B9B9C6"/>
+      <stop offset="0.5" stop-color="#2A2A31"/>
+      <stop offset="1" stop-color="#3A3A44"/>
+    </linearGradient>
+    <linearGradient id="sheenp8" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.30"/>
+      <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="softp8" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="26" stdDeviation="22" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+  <rect width="800" height="600" fill="url(#bgp8)"/>
+  <circle cx="612" cy="152" r="210" fill="url(#glowp8)"/>
+  <!-- Мягкое световое пятно за товаром: отделяет объект от фона -->
+  <ellipse cx="400" cy="330" rx="270" ry="230" fill="#FFFFFF" opacity="0.045"/>
+  <ellipse cx="400" cy="518" rx="215" ry="24" fill="#000000" opacity="0.55"/>
+  <g filter="url(#softp8)">
+    <rect x="286" y="212" width="228" height="248" rx="34" fill="url(#bodycompressor)"/>
+    <rect x="286" y="212" width="228" height="248" rx="34" fill="url(#sheencompressor)"/>
+    <rect x="306" y="238" width="188" height="96" rx="18" fill="#0F0F13"/>
+    <rect x="322" y="262" width="76" height="46" rx="8" fill="#2AABEE" opacity="0.18"/>
+    <text x="360" y="294" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="700" fill="#2AABEE" text-anchor="middle">2.2</text>
+    <circle cx="446" cy="284" r="26" fill="none" stroke="#70707E" stroke-width="5"/>
+    <circle cx="446" cy="284" r="8" fill="#70707E"/>
+    <rect x="312" y="368" width="176" height="16" rx="8" fill="#1E1E24"/>
+    <circle cx="330" cy="432" r="20" fill="#121216" stroke="#5A5A68" stroke-width="3"/>
+    <path d="M330 414v36M312 432h36" stroke="#8A8A98" stroke-width="4" stroke-linecap="round"/>
+    <path d="M500 400c40 0 52 26 82 26" fill="none" stroke="#4A4A56" stroke-width="14" stroke-linecap="round"/>
+    <rect x="572" y="410" width="34" height="32" rx="9" fill="url(#metalcompressor)"/>
+  </g>
+</svg>

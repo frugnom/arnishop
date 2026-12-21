@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090B">
+  <title>ARNISHOP — отборные товары и аксессуары</title>
+  <meta name="description" content="ARNISHOP — небольшой магазин отборных товаров: электроника, товары для дома, автотовары и аксессуары. Быстрая доставка по России, заказ в Telegram.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="ARNISHOP — отборные товары и аксессуары">
+  <meta property="og:description" content="Электроника, товары для дома, автотовары и аксессуары. Доставка СДЭК и Почтой России.">
+  <meta property="og:image" content="assets/hero.svg">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="script.js"></script>
+</head>
+<body>
+
+  <!-- ======================= SVG-СПРАЙТ ИКОНОК ======================= -->
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-search" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M16 16l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24">
+      <path d="M3 4h2.2l2.2 11.2a2 2 0 0 0 2 1.6h8.3a2 2 0 0 0 2-1.6L21 8H6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="10" cy="20" r="1.5" fill="currentColor"/>
+      <circle cx="18" cy="20" r="1.5" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24">
+      <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24">
+      <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24">
+      <path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+      <path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.9 12.2a1.8 1.8 0 0 0 1.8 1.8h5.6a1.8 1.8 0 0 0 1.8-1.8L17.5 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24">
+      <path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24">
+      <path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="M4.5 12.5l5 5 10-11" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-telegram" viewBox="0 0 24 24">
+      <path d="M21.4 4.3L2.9 11.4c-1 .4-.9 1.7.1 2l4.6 1.4 1.8 5.2c.3.9 1.4 1.1 2 .4l2.4-2.9 4.6 3.4c.8.6 1.9.2 2.1-.8l2-14.2c.2-1-.7-1.9-1.7-1.6z" fill="currentColor"/>
+      <path d="M9.4 14.6l8.6-6.2-6.9 7.4-.3 3.1z" fill="#2AABEE" opacity="0.35"/>
+    </symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24">
+      <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-truck" viewBox="0 0 24 24">
+      <path d="M2.5 6.5h10v10h-10zM12.5 9.5H17l4 4v3h-8.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+      <circle cx="6.5" cy="18" r="1.8" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <circle cx="17.5" cy="18" r="1.8" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24">
+      <path d="M12 3l7.5 3v6c0 4.4-3 7.7-7.5 9-4.5-1.3-7.5-4.6-7.5-9V6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M8.6 12.2l2.4 2.4 4.4-4.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-card" viewBox="0 0 24 24">
+      <rect x="2.5" y="5" width="19" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M2.5 9.5h19M6 14.5h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24">
+      <path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.8" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M12 11v5.5M12 7.8v.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24">
+      <path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 1 0-13 0C5.5 15 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+      <circle cx="12" cy="10" r="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    </symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24">
+      <rect x="3" y="5.5" width="18" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M3.5 7l8.5 6 8.5-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-star" viewBox="0 0 24 24">
+      <path d="M12 3.6l2.7 5.5 6 .9-4.4 4.3 1 6-5.3-2.8-5.3 2.8 1-6L3.3 10l6-.9z" fill="currentColor"/>
+    </symbol>
+  </svg>
+
+  <a class="skip-link" href="#catalog">Перейти к каталогу</a>
+
+  <!-- ============================ ШАПКА ============================ -->
+  <header class="header" id="header">
+    <div class="container header__inner">
+      <a class="logo" href="#top" aria-label="ARNISHOP — на главную">ARNISHOP</a>
+
+      <nav class="nav" id="desktopNav" aria-label="Основная навигация">
+        <a class="nav__link" href="#catalog">Каталог</a>
+        <a class="nav__link" href="#new">Новинки</a>
+        <a class="nav__link" href="#delivery">Доставка и оплата</a>
+        <a class="nav__link" href="#support">Поддержка</a>
+      </nav>
+
+      <div class="header__actions">
+        <form class="search" id="searchForm" role="search" autocomplete="off">
+          <label class="visually-hidden" for="searchInput">Поиск по каталогу</label>
+          <button class="icon-btn search__toggle" type="button" id="searchToggle" aria-label="Открыть поиск" aria-expanded="false" aria-controls="searchInput">
+            <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+          </button>
+          <div class="search__field">
+            <input class="search__input" id="searchInput" name="q" type="search" placeholder="Поиск по каталогу" enterkeyhint="search">
+            <button class="icon-btn search__clear" type="button" id="searchClear" aria-label="Очистить поиск" hidden>
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#i-close"/></svg>
+            </button>
+          </div>
+        </form>
+
+        <button class="icon-btn cart-btn" type="button" id="cartOpen" aria-label="Открыть корзину" aria-haspopup="dialog" aria-controls="cartDrawer">
+          <svg class="icon" aria-hidden="true"><use href="#i-cart"/></svg>
+          <span class="cart-btn__count" id="cartCount" aria-live="polite" aria-atomic="true" hidden>0</span>
+        </button>
+
+        <button class="icon-btn burger" type="button" id="burger" aria-label="Открыть меню" aria-expanded="false" aria-controls="mobileMenu">
+          <svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== МОБИЛЬНОЕ МЕНЮ-ШТОРКА ==================== -->
+  <div class="mobile-menu" id="mobileMenu" hidden>
+    <div class="mobile-menu__backdrop" data-close-menu></div>
+    <aside class="mobile-menu__panel" role="dialog" aria-modal="true" aria-label="Меню сайта">
+      <div class="mobile-menu__head">
+        <span class="logo">ARNISHOP</span>
+        <button class="icon-btn" type="button" data-close-menu aria-label="Закрыть меню">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+      <nav class="mobile-menu__nav" aria-label="Мобильная навигация">
+        <a class="mobile-menu__link" href="#catalog">Каталог<svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+        <a class="mobile-menu__link" href="#new">Новинки<svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+        <a class="mobile-menu__link" href="#delivery">Доставка и оплата<svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+        <a class="mobile-menu__link" href="#support">Поддержка<svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+      </nav>
+      <a class="btn btn--tg mobile-menu__tg" href="#" data-telegram-link data-telegram-text="Здравствуйте! Пишу из ARNISHOP — нужна консультация." target="_blank" rel="noopener">
+        <svg class="icon icon--sm" aria-hidden="true"><use href="#i-telegram"/></svg>
+        Написать в Telegram
+      </a>
+    </aside>
+  </div>
+
+  <main id="top">
+    <!-- ============================ HERO ============================ -->
+    <section class="hero">
+      <div class="container hero__inner">
+        <div class="hero__content">
+          <p class="hero__eyebrow">
+            <span class="hero__dot" aria-hidden="true"></span>
+            Новая коллекция · сезон 2026
+          </p>
+          <h1 class="hero__title">
+            ARNISHOP — отборные<br>товары и аксессуары
+          </h1>
+          <p class="hero__text">
+            Небольшой ассортимент, в котором нет случайных вещей. Электроника, товары
+            для дома, автотовары и аксессуары — всё отбираем вручную и проверяем перед отправкой.
+          </p>
+          <div class="hero__actions">
+            <a class="btn btn--primary btn--lg" href="#catalog" id="heroCatalogBtn">Перейти в каталог</a>
+            <a class="btn btn--ghost btn--lg" href="#delivery">Доставка и оплата</a>
+          </div>
+          <ul class="hero__facts">
+            <li><strong>10</strong><span>позиций в наличии</span></li>
+            <li><strong>1–2 дня</strong><span>отправка заказа</span></li>
+            <li><strong>14 дней</strong><span>на возврат</span></li>
+          </ul>
+        </div>
+
+        <div class="hero__media" aria-hidden="true">
+          <img src="assets/hero.svg" alt="" width="800" height="600" decoding="async">
+          <span class="hero__tag">Отбор вручную</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================== КАТАЛОГ =========================== -->
+    <section class="catalog section" id="catalog">
+      <div class="container">
+        <div class="section__head">
+          <div>
+            <p class="section__eyebrow">Каталог</p>
+            <h2 class="section__title">Все товары</h2>
+          </div>
+          <p class="section__count" id="catalogCount" aria-live="polite"></p>
+        </div>
+
+        <div class="tabs" id="categoryTabs" role="tablist" aria-label="Категории товаров"></div>
+
+        <p class="catalog__empty" id="catalogEmpty" hidden>
+          По запросу ничего не найдено. Попробуйте другую категорию или очистите поиск.
+        </p>
+
+        <div class="product-grid" id="productGrid"></div>
+      </div>
+    </section>
+
+    <!-- ========================== НОВИНКИ =========================== -->
+    <section class="section section--split" id="new">
+      <div class="container">
+        <div class="section__head">
+          <div>
+            <p class="section__eyebrow">Новинки</p>
+            <h2 class="section__title">Только что привезли</h2>
+          </div>
+          <p class="section__lead">
+            Свежие поступления пополняются небольшими партиями. Если товар разобрали —
+            напишите в Telegram, сообщим о следующем поступлении.
+          </p>
+        </div>
+        <div class="product-grid" id="newGrid"></div>
+      </div>
+    </section>
+
+    <!-- ====================== ДОСТАВКА И ОПЛАТА ===================== -->
+    <section class="section info" id="delivery">
+      <div class="container">
+        <div class="section__head">
+          <div>
+            <p class="section__eyebrow">Доставка и оплата</p>
+            <h2 class="section__title">Всё прозрачно</h2>
+          </div>
+          <p class="section__lead">
+            Собираем и отправляем заказы в течение 1–2 рабочих дней. Трек-номер
+            отправляем сразу после подтверждения заказа.
+          </p>
+        </div>
+
+        <div class="info__grid">
+          <article class="info-card">
+            <svg class="icon info-card__icon" aria-hidden="true"><use href="#i-truck"/></svg>
+            <h3>СДЭК</h3>
+            <p>В любой пункт выдачи по России. Доставка от 290 р., бесплатно при заказе от 5 000 р.</p>
+            <span class="info-card__meta">2–4 дня</span>
+          </article>
+          <article class="info-card">
+            <svg class="icon info-card__icon" aria-hidden="true"><use href="#i-mail"/></svg>
+            <h3>Почта России</h3>
+            <p>Доставка в ближайшее отделение по адресу получателя. Фиксированная стоимость 190 р.</p>
+            <span class="info-card__meta">3–7 дней</span>
+          </article>
+          <article class="info-card">
+            <svg class="icon info-card__icon" aria-hidden="true"><use href="#i-pin"/></svg>
+            <h3>Самовывоз</h3>
+            <p>Владивосток, ул. Жигура, 44. Забрать можно в день заказа — бесплатно.</p>
+            <span class="info-card__meta">Сегодня</span>
+          </article>
+        </div>
+
+        <div class="info__note">
+          <svg class="icon icon--sm" aria-hidden="true"><use href="#i-card"/></svg>
+          <p>
+            <strong>Оплата:</strong> картой при оформлении в Telegram-боте продавца, переводом СБП
+            или наличными при получении. Предоплата не обязательна.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================== ПОДДЕРЖКА ========================= -->
+    <section class="section info" id="support">
+      <div class="container">
+        <div class="section__head">
+          <div>
+            <p class="section__eyebrow">Поддержка</p>
+            <h2 class="section__title">Поможем с выбором</h2>
+          </div>
+          <p class="section__lead">
+            Отвечаем в Telegram в будни с 10:00 до 20:00. Поможем с размером, совместимостью
+            и подскажем, что подойдёт именно вам.
+          </p>
+        </div>
+
+        <div class="support">
+          <div class="support__card">
+            <h3>Каналы связи</h3>
+            <ul class="support__list">
+              <li>
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#i-telegram"/></svg>
+                <a href="#" data-telegram-link data-telegram-text="Здравствуйте! Пишу из ARNISHOP — нужна консультация." target="_blank" rel="noopener" id="supportTelegramLink">Telegram-чат</a>
+              </li>
+              <li>
+                <svg class="icon icon--sm" aria-hidden="true"><use href="#i-mail"/></svg>
+                <a href="mailto:hello@arnishop.ru">hello@arnishop.ru</a>
+              </li>
+            </ul>
+          </div>
+          <div class="support__card">
+            <h3>Возврат</h3>
+            <p>14 дней с момента получения при сохранении упаковки и комплектации. Расходы на обратную доставку — за покупателем.</p>
+          </div>
+          <div class="support__card">
+            <h3>Гарантия</h3>
+            <p>12 месяцев на электронику и автотовары. Если брак обнаружен при получении — заменим товар или вернём деньги.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================== ПРЕИМУЩЕСТВА ===================== -->
+    <section class="strip">
+      <div class="container strip__inner">
+        <div class="strip__item">
+          <svg class="icon" aria-hidden="true"><use href="#i-truck"/></svg>
+          <span>Отправка за 1–2 дня</span>
+        </div>
+        <div class="strip__item">
+          <svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>
+          <span>Проверка перед отправкой</span>
+        </div>
+        <div class="strip__item">
+          <svg class="icon" aria-hidden="true"><use href="#i-card"/></svg>
+          <span>Без предоплаты</span>
+        </div>
+        <div class="strip__item">
+          <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
+          <span>Возврат 14 дней</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================ ПОДВАЛ ============================ -->
+  <footer class="footer">
+    <div class="container footer__inner">
+      <div class="footer__col footer__col--brand">
+        <span class="logo">ARNISHOP</span>
+        <p class="footer__note">
+          Отборные товары и аксессуары. Небольшой ассортимент, за который мы отвечаем.
+        </p>
+        <p class="footer__copy">© <span id="footerYear">2026</span> ARNISHOP. Все права защищены.</p>
+      </div>
+
+      <nav class="footer__col" aria-label="Документы">
+        <h3>Документы</h3>
+        <a href="#" data-doc="return">Условия возврата</a>
+        <a href="#" data-doc="offer">Публичная оферта</a>
+        <a href="#" data-doc="privacy">Политика конфиденциальности</a>
+      </nav>
+
+      <div class="footer__col">
+        <h3>Сотрудничество</h3>
+        <a href="#" data-telegram-link data-telegram-text="Здравствуйте! Хочу обсудить сотрудничество с ARNISHOP." target="_blank" rel="noopener">Предложить товар</a>
+        <a href="#" data-telegram-link data-telegram-text="Здравствуйте! Хочу обсудить оптовую закупку в ARNISHOP." target="_blank" rel="noopener">Оптовые заказы</a>
+        <h3 class="footer__subhead">Клиентская поддержка</h3>
+        <a class="footer__tg" href="#" data-telegram-link data-telegram-text="Здравствуйте! Пишу из ARNISHOP — нужна помощь." target="_blank" rel="noopener">
+          <svg class="icon icon--sm" aria-hidden="true"><use href="#i-telegram"/></svg>
+          Написать в Telegram
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ====================== КОРЗИНА (ВЫЕЗЖАЮЩАЯ) ====================== -->
+  <div class="drawer" id="cartDrawer" hidden>
+    <div class="drawer__backdrop" data-close-cart></div>
+    <aside class="drawer__panel" role="dialog" aria-modal="true" aria-labelledby="cartTitle">
+      <header class="drawer__head">
+        <div>
+          <h2 class="drawer__title" id="cartTitle">Корзина</h2>
+          <p class="drawer__subtitle" id="cartSubtitle">0 товаров</p>
+        </div>
+        <button class="icon-btn" type="button" data-close-cart aria-label="Закрыть корзину">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </header>
+
+      <div class="drawer__body" id="cartBody">
+        <!-- Пустая корзина -->
+        <div class="cart-empty" id="cartEmpty">
+          <svg class="icon cart-empty__icon" aria-hidden="true"><use href="#i-cart"/></svg>
+          <h3>Корзина пуста</h3>
+          <p>Добавьте товары из каталога — они сохранятся, даже если закрыть страницу.</p>
+          <button class="btn btn--primary" type="button" data-go-catalog>Перейти в каталог</button>
+        </div>
+
+        <!-- Содержимое корзины -->
+        <div class="cart-main" id="cartMain" hidden>
+          <ul class="cart-list" id="cartList"></ul>
+
+          <form class="checkout" id="checkoutForm" novalidate>
+            <h3 class="checkout__title">Оформление заказа</h3>
+
+            <!-- Контактные данные получателя -->
+            <fieldset class="checkout__group">
+              <legend class="checkout__legend">Получатель</legend>
+
+              <div class="field">
+                <label class="field__label" for="customerName">
+                  ФИО получателя <span class="field__req" aria-hidden="true">*</span>
+                </label>
+                <input class="field__input" id="customerName" name="name" type="text" placeholder="Иванов Иван Иванович" autocomplete="name">
+                <p class="field__error" id="nameError" hidden></p>
+              </div>
+
+              <div class="field">
+                <label class="field__label" for="customerPhone">
+                  Телефон <span class="field__req" aria-hidden="true">*</span>
+                </label>
+                <input class="field__input" id="customerPhone" name="phone" type="tel" placeholder="+7 999 123-45-67" autocomplete="tel" inputmode="tel">
+                <p class="field__error" id="phoneError" hidden></p>
+              </div>
+
+              <div class="field">
+                <label class="field__label" for="customerContact">
+                  Телеграм или email <span class="field__opt">необязательно</span>
+                </label>
+                <input class="field__input" id="customerContact" name="contact" type="text" placeholder="username или mail@example.ru" autocomplete="email">
+                <p class="field__error" id="contactError" hidden></p>
+              </div>
+            </fieldset>
+
+            <!-- Способ доставки -->
+            <fieldset class="delivery-pick">
+              <legend class="checkout__legend">Доставка</legend>
+              <div class="delivery-pick__list" id="deliveryOptions"></div>
+            </fieldset>
+
+            <!-- Адрес: показывается только для СДЭК и Почты России -->
+            <fieldset class="checkout__group address-block" id="addressBlock" hidden>
+              <legend class="checkout__legend" id="addressLegend">Адрес доставки</legend>
+
+              <div class="field">
+                <label class="field__label" for="customerCity">
+                  Город <span class="field__req" aria-hidden="true">*</span>
+                </label>
+                <input class="field__input" id="customerCity" name="city" type="text" placeholder="Владивосток" autocomplete="address-level2">
+                <p class="field__error" id="cityError" hidden></p>
+              </div>
+
+              <div class="field">
+                <label class="field__label" for="customerAddress" id="addressLabel">
+                  <span id="addressLabelText">Адрес доставки</span>
+                  <span class="field__req" aria-hidden="true">*</span>
+                </label>
+                <input class="field__input" id="customerAddress" name="address" type="text" placeholder="ул. Пушкинская, 15, кв. 8" autocomplete="street-address">
+                <p class="field__error" id="addressError" hidden></p>
+              </div>
+
+              <div class="field">
+                <label class="field__label" for="customerIndex">
+                  Почтовый индекс
+                  <span class="field__req" id="indexRequired" aria-hidden="true" hidden>*</span>
+                  <span class="field__opt" id="indexOptional" hidden>необязательно</span>
+                </label>
+                <input class="field__input" id="customerIndex" name="index" type="text" placeholder="690000" inputmode="numeric" autocomplete="postal-code" maxlength="6">
+                <p class="field__error" id="indexError" hidden></p>
+              </div>
+            </fieldset>
+
+            <!-- Комментарий к заказу -->
+            <div class="field">
+              <label class="field__label" for="customerComment">
+                Комментарий к заказу <span class="field__opt">необязательно</span>
+              </label>
+              <textarea class="field__input field__input--area" id="customerComment" name="comment" rows="2" placeholder="Удобное время доставки, пожелания к заказу"></textarea>
+            </div>
+
+            <div class="promo">
+              <label class="field__label" for="promoInput">Промокод</label>
+              <div class="promo__row">
+                <input class="field__input" id="promoInput" name="promo" type="text" placeholder="Например, ARNI10" autocomplete="off" spellcheck="false">
+                <button class="btn btn--outline" type="button" id="promoApply">Активировать</button>
+              </div>
+              <p class="promo__msg" id="promoMsg" aria-live="polite"></p>
+            </div>
+
+            <p class="notice">
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#i-info"/></svg>
+              <span>Трек-номер отправим сразу после подтверждения заказа. Мы свяжемся с вами для уточнения деталей доставки.</span>
+            </p>
+          </form>
+        </div>
+
+        <!-- Экран успешного заказа -->
+        <div class="order-success" id="orderSuccess" hidden>
+          <span class="order-success__icon" aria-hidden="true">
+            <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>
+          </span>
+          <h3>Заказ оформлен</h3>
+          <p class="order-success__text">
+            Спасибо! Мы получили ваш заказ и свяжемся с вами в Telegram или по телефону
+            в течение рабочего дня для подтверждения.
+          </p>
+          <dl class="order-success__info">
+            <div><dt>Номер заказа</dt><dd id="orderNumber">—</dd></div>
+            <div><dt>Сумма</dt><dd id="orderTotal">—</dd></div>
+            <div><dt>Доставка</dt><dd id="orderDelivery">—</dd></div>
+            <div id="orderAddressRow"><dt>Адрес</dt><dd id="orderAddress">—</dd></div>
+          </dl>
+          <div class="order-success__actions">
+            <a class="btn btn--tg btn--block" href="#" id="orderTelegramBtn" target="_blank" rel="noopener">
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#i-telegram"/></svg>
+              Отправить заказ в Telegram
+            </a>
+            <button class="btn btn--ghost btn--block" type="button" data-go-catalog>Продолжить покупки</button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="drawer__foot" id="cartFoot" hidden>
+        <dl class="totals">
+          <div class="totals__row">
+            <dt>Товары</dt>
+            <dd id="cartSubtotal">0 р.</dd>
+          </div>
+          <div class="totals__row totals__row--discount" id="discountRow" hidden>
+            <dt id="discountLabel">Скидка</dt>
+            <dd id="cartDiscount">0 р.</dd>
+          </div>
+          <div class="totals__row">
+            <dt>Доставка</dt>
+            <dd id="cartDelivery">0 р.</dd>
+          </div>
+          <div class="totals__row totals__row--total">
+            <dt>Итого</dt>
+            <dd id="cartTotal">0 р.</dd>
+          </div>
+        </dl>
+        <button class="btn btn--primary btn--block btn--lg" type="submit" form="checkoutForm" id="submitOrderBtn">
+          Подтвердить заказ
+        </button>
+        <button class="btn btn--tg btn--block" type="button" id="telegramOrderBtn">
+          <svg class="icon icon--sm" aria-hidden="true"><use href="#i-telegram"/></svg>
+          Отправить заказ в Telegram
+        </button>
+        <p class="drawer__foot-note">Оплата после подтверждения · без предоплаты</p>
+      </footer>
+    </aside>
+  </div>
+
+  <!-- ===================== МОДАЛЬНОЕ ОКНО «ПОДРОБНЕЕ» ===================== -->
+  <div class="modal" id="productModal" hidden>
+    <div class="modal__backdrop" data-close-modal></div>
+    <div class="modal__dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="icon-btn modal__close" type="button" data-close-modal aria-label="Закрыть">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+
+      <div class="modal__media">
+        <img id="modalImage" src="assets/p1.svg" alt="" width="800" height="600" decoding="async">
+        <span class="badge" id="modalBadge" hidden></span>
+      </div>
+
+      <div class="modal__content">
+        <p class="modal__category" id="modalCategory"></p>
+        <h2 class="modal__title" id="modalTitle"></h2>
+        <p class="modal__price" id="modalPrice"></p>
+        <p class="modal__short" id="modalShort"></p>
+        <p class="modal__desc" id="modalDesc"></p>
+
+        <div class="modal__variants">
+          <span class="modal__label">Вариант</span>
+          <div class="pills" id="modalPills" role="group" aria-label="Выбор варианта"></div>
+        </div>
+
+        <div class="specs-block">
+          <h3 class="modal__subtitle">Характеристики</h3>
+          <dl class="specs" id="modalSpecs"></dl>
+        </div>
+
+        <div class="specs-block">
+          <h3 class="modal__subtitle">Уход и использование</h3>
+          <ul class="care" id="modalCare"></ul>
+        </div>
+
+        <div class="modal__actions">
+          <button class="btn btn--primary" type="button" id="modalAdd">Добавить в корзину</button>
+          <a class="btn btn--tg" href="#" id="modalTg" target="_blank" rel="noopener">
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#i-telegram"/></svg>
+            Купить в 1 клик
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================== УВЕДОМЛЕНИЯ ======================== -->
+  <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+  <button class="to-top" type="button" id="toTop" aria-label="Наверх" hidden>
+    <svg class="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg>
+  </button>
+
+  <noscript>
+    <p class="noscript">Для работы каталога и корзины включите JavaScript в настройках браузера.</p>
+  </noscript>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img">
+  <defs>
+    <linearGradient id="bgp4" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#26262C"/>
+      <stop offset="1" stop-color="#131317"/>
+    </linearGradient>
+    <radialGradient id="glowp4" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#2AABEE" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#2AABEE" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bodyp4" x1="0" y1="0" x2="0.45" y2="1">
+      <stop offset="0" stop-color="#8C8C99"/>
+      <stop offset="1" stop-color="#2A2A32"/>
+    </linearGradient>
+    <linearGradient id="metalp4" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#B9B9C6"/>
+      <stop offset="0.5" stop-color="#2A2A31"/>
+      <stop offset="1" stop-color="#3A3A44"/>
+    </linearGradient>
+    <linearGradient id="sheenp4" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.30"/>
+      <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="softp4" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="26" stdDeviation="22" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+  <rect width="800" height="600" fill="url(#bgp4)"/>
+  <circle cx="636" cy="150" r="210" fill="url(#glowp4)"/>
+  <!-- Мягкое световое пятно за товаром: отделяет объект от фона -->
+  <ellipse cx="400" cy="330" rx="270" ry="230" fill="#FFFFFF" opacity="0.045"/>
+  <ellipse cx="400" cy="518" rx="215" ry="24" fill="#000000" opacity="0.55"/>
+  <g filter="url(#softp4)">
+    <path d="M330 470h150l-26-40H356z" fill="url(#metallamp)"/>
+    <rect x="386" y="150" width="14" height="290" rx="7" fill="url(#metallamp)"/>
+    <circle cx="393" cy="150" r="16" fill="url(#metallamp)"/>
+    <path d="M393 150h96" stroke="url(#metallamp)" stroke-width="14" stroke-linecap="round"/>
+    <path d="M452 138h84l30 78H430z" fill="url(#bodylamp)"/>
+    <path d="M452 138h84l30 78H430z" fill="url(#sheenlamp)"/>
+    <ellipse cx="492" cy="216" rx="68" ry="14" fill="#2AABEE" opacity="0.55"/>
+    <ellipse cx="492" cy="222" rx="52" ry="9" fill="#BFE6FA" opacity="0.85"/>
+    <path d="M436 226h112l64 152H372z" fill="#2AABEE" opacity="0.10"/>
+    <ellipse cx="492" cy="382" rx="122" ry="42" fill="#2AABEE" opacity="0.13"/>
+    <rect x="300" y="466" width="200" height="14" rx="7" fill="#3C3C46"/>
+  </g>
+</svg>

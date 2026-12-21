@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img">
+  <defs>
+    <linearGradient id="bgp5" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#26262C"/>
+      <stop offset="1" stop-color="#131317"/>
+    </linearGradient>
+    <radialGradient id="glowp5" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#2AABEE" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#2AABEE" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bodyp5" x1="0" y1="0" x2="0.45" y2="1">
+      <stop offset="0" stop-color="#8C8C99"/>
+      <stop offset="1" stop-color="#2A2A32"/>
+    </linearGradient>
+    <linearGradient id="metalp5" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#B9B9C6"/>
+      <stop offset="0.5" stop-color="#2A2A31"/>
+      <stop offset="1" stop-color="#3A3A44"/>
+    </linearGradient>
+    <linearGradient id="sheenp5" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.30"/>
+      <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="softp5" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="26" stdDeviation="22" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+  <rect width="800" height="600" fill="url(#bgp5)"/>
+  <circle cx="652" cy="132" r="210" fill="url(#glowp5)"/>
+  <!-- Мягкое световое пятно за товаром: отделяет объект от фона -->
+  <ellipse cx="400" cy="330" rx="270" ry="230" fill="#FFFFFF" opacity="0.045"/>
+  <ellipse cx="400" cy="518" rx="215" ry="24" fill="#000000" opacity="0.55"/>
+  <g filter="url(#softp5)">
+    <path d="M330 300c0-52 30-64 30-96h80c0 32 30 44 30 96v168c0 18-14 32-32 32H362c-18 0-32-14-32-32z" fill="url(#bodydiffuser)" opacity="0.85"/>
+    <path d="M330 300c0-52 30-64 30-96h80c0 32 30 44 30 96v168c0 18-14 32-32 32H362c-18 0-32-14-32-32z" fill="url(#sheendiffuser)"/>
+    <path d="M334 380h132v88c0 18-14 32-32 32H366c-18 0-32-14-32-32z" fill="#121216" opacity="0.55"/>
+    <path d="M344 388h112v80c0 16-12 28-28 28h-56c-16 0-28-12-28-28z" fill="#2AABEE" opacity="0.16"/>
+    <rect x="376" y="186" width="48" height="22" rx="11" fill="url(#metaldiffuser)"/>
+    <path d="M400 176c-14-16 10-26 0-42-10-16 12-22 2-36" fill="none" stroke="#9CA3AF" stroke-width="5" stroke-linecap="round" opacity="0.5"/>
+    <path d="M424 178c-12-14 8-24 0-38-8-14 10-20 2-32" fill="none" stroke="#9CA3AF" stroke-width="4" stroke-linecap="round" opacity="0.32"/>
+    <rect x="342" y="470" width="116" height="7" rx="3.5" fill="#2AABEE" opacity="0.8"/>
+  </g>
+</svg>
