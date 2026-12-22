@@ -2994,38 +2994,44 @@ const prefersReducedMotion =
  * Инициализирует наблюдатель появления.
  * Если браузер не поддерживает IntersectionObserver или включено
  * prefers-reduced-motion — элементы просто остаются видимыми.
+ *
+ * Наблюдатель работает постоянно: класс видимости добавляется при входе
+ * элемента в экран и снимается при выходе. Поэтому блоки плавно появляются
+ * при каждом прокрутке — и вниз, и вверх.
  */
 function initReveal() {
   if (prefersReducedMotion || !("IntersectionObserver" in window)) return;
 
   revealObserver = new IntersectionObserver(
-    (entries, observer) => {
+    (entries) => {
       entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-
         const node = entry.target;
-        node.classList.add("is-revealed");
 
-        /* Перестаём наблюдать сразу после появления — экономит ресурсы */
-        observer.unobserve(node);
+        if (entry.isIntersecting) {
+          /* Элемент в экране — проявляем */
+          node.classList.add("is-visible");
+          /* Совместимость: старый класс тоже держим, чтобы не сломать
+             стили, где ещё используется .is-revealed */
+          node.classList.add("is-revealed");
 
-        /* Когда анимация закончилась — снимаем всё, что мешает :hover:
-           будет ли браузер ставить inline-transform (некоторые расширения
-           и старые движки), он удаляется, а CSS-класс is-reveal-done
-           освобождает transform/transition-delay. */
-        const delay = Number(node.dataset.revealDelay || 0);
-        window.setTimeout(() => {
-          node.classList.add("is-reveal-done");
-
-          /* Inline-transform сбрасываем явно только если он есть —
-             это единственный случай, когда он может перебивать :hover. */
+          /* Inline-transform от расширений мог бы перебить :hover —
+             убираем его, если он вообще есть. Собственная анимация
+             теперь на свойстве translate, так что transform свободен. */
           if (node.style.transform) node.style.removeProperty("transform");
-        }, 600 + delay);
+        } else {
+          /* Ушёл за пределы экрана — прячем, чтобы при возврате
+             он проявился заново.
+             Нижняя часть экрана имеет запас rootMargin, поэтому элемент
+             не мигает на самой границе. */
+          node.classList.remove("is-visible");
+          node.classList.remove("is-revealed");
+        }
       });
     },
     {
-      /* Начинаем чуть раньше, чтобы элемент не «подпрыгивал» на глазах */
-      rootMargin: "0px 0px -8% 0px",
+      /* Небольшой отступ снизу: блок проявляется чуть раньше края,
+         не мигая на границе, и прячется уже за ним. */
+      rootMargin: "0px 0px -30px 0px",
       threshold: 0.08,
     }
   );
@@ -3042,8 +3048,10 @@ function initReveal() {
 function prepareReveal(node, index = 0, stepMs = 60) {
   if (!node || !revealObserver) return;
 
-  /* Не трогаем элементы, которые уже показаны или стоят вне экрана выше —
-     наблюдатель всё равно сработает при прокрутке. */
+  /* Элемент уже под наблюдением — повторно не готовим, иначе
+     при перерисовке сетки он мигнёт и проиграет анимацию заново. */
+  if (node.classList.contains("reveal-init")) return;
+
   const delay = index * stepMs;
   node.style.setProperty("--reveal-delay", `${delay}ms`);
   node.dataset.revealDelay = String(delay);

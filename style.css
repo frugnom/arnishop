@@ -72,7 +72,7 @@
   --glow-primary: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 28px rgba(255, 255, 255, 0.16);
   --glow-tg: 0 0 0 1px rgba(42, 171, 238, 0.35), 0 8px 28px rgba(42, 171, 238, 0.32);
 
-  --reveal-distance: 24px;
+  --reveal-distance: 22px;
 }
 
 /* ------------------------------ СБРОС ------------------------------------ */
@@ -2899,32 +2899,30 @@ legend {
    Класс .reveal-init ставит только JS (после подключения наблюдателя).
    Поэтому если JS не загрузился или браузер не умеет IntersectionObserver,
    элементы остаются видимыми — контент никогда не «пропадает».
+
+   ВАЖНО: анимация работает на отдельном свойстве translate, а не на
+   transform. Поэтому hover-эффект карточек (transform: translateY +
+   scale) не конфликтует с появлением — два свойства анимируются независимо
+   и даже могут идти одновременно.
    ========================================================================== */
 .reveal-init {
   opacity: 0;
-  transform: translateY(var(--reveal-distance));
+  /* Отдельное свойство: не трогает transform от :hover */
+  translate: 0 var(--reveal-distance);
   transition:
-    opacity 0.6s var(--ease-out-premium),
-    transform 0.6s var(--ease-out-premium);
+    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    translate 0.55s cubic-bezier(0.22, 1, 0.36, 1);
   transition-delay: var(--reveal-delay, 0ms);
   /* Подсказываем браузеру оптимизировать анимацию заранее */
-  will-change: opacity, transform;
+  will-change: opacity, translate;
 }
 
+/* Класс видимости: ставьте при попадании в экран,
+   снимайте — когда элемент уходит за край. */
+.reveal-init.is-visible,
 .reveal-init.is-revealed {
   opacity: 1;
-  transform: translateY(0);
-}
-
-/* После появления полностью «отпускаем» элемент: снимаем transform,
-   transition и задержку каскада. Иначе отложенный transition-delay
-   продолжал бы влиять на transition при :hover, и карточка
-   поднималась бы с задержкой (а с inline-transform — вообще не поднималась). */
-.reveal-init.is-reveal-done {
-  will-change: auto;
-  transform: none;
-  transition: none;
-  transition-delay: 0s;
+  translate: 0 0;
 }
 
 /* Счётчик корзины в шапке — «пульсация» при добавлении товара */
@@ -3332,7 +3330,8 @@ legend {
   /* Элементы reveal-анимации должны быть сразу видимы */
   .reveal-init {
     opacity: 1 !important;
-    transform: none !important;
+    translate: none !important;
+    transition: none !important;
   }
 
   /* Никаких сдвигов карточек и зума картинок (важно перебить
@@ -3403,6 +3402,8 @@ legend {
   /* Чуть короче анимации — на мобильных они ощущаются долгими */
   .reveal-init {
     transition-duration: 0.45s;
+    /* Меньше сдвиг — меньше работы при прокрутке на слабых телефонах */
+    --reveal-distance: 16px;
   }
 }
 
