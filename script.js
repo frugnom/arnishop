@@ -2210,6 +2210,193 @@ let modalProductId = null;
 let modalVariantId = null;
 let modalQty = 1;
 
+/* ---------------------------- Галерея фотографий -------------------------- */
+
+/* Текущий индекс слайда и список фото открытого товара. */
+let galleryIndex = 0;
+let galleryImages = [];
+
+/* Начало касания для свайпа. */
+let galleryTouchStartX = null;
+let galleryTouchStartY = null;
+
+/* Минимальное смещение пальца, чтобы считать это свайпом (не прокруткой). */
+const SWIPE_THRESHOLD = 40;
+
+/** Фото товара: массив images, а если его нет — хотя бы главное фото. */
+function getGalleryImages(product) {
+  const list = Array.isArray(product.images) && product.images.length ? product.images : [];
+  if (list.length) return list;
+  return product.image ? [product.image] : [];
+}
+
+/**
+ * Показывает слайд по индексу с циклическим переходом.
+ * @param {number} index — номер слайда (может быть отрицательным)
+ */
+function showGallerySlide(index) {
+  if (!galleryImages.length) return;
+
+  const total = galleryImages.length;
+  /* Циклическое переключение: -1 -> последнее, total -> первое */
+  galleryIndex = ((index % total) + total) % total;
+
+  const image = $("#modalImage");
+  if (image) {
+    const src = galleryImages[galleryIndex];
+    if (image.getAttribute("src") !== src) {
+      image.setAttribute("src", src);
+      /* Перезапускаем анимацию появления слайда */
+      image.style.animation = "none";
+      void image.offsetWidth;
+      image.style.animation = "";
+    }
+    const product = getProductById(modalProductId);
+    if (product) image.alt = `${product.name} — фото ${galleryIndex + 1} из ${total}`;
+  }
+
+  const counter = $("#galleryCounter");
+  if (counter) counter.textContent = `${galleryIndex + 1} / ${total}`;
+
+  /* Активная миниатюра */
+  $$("#galleryThumbs .gallery-thumb").forEach((thumb, i) => {
+    const isActive = i === galleryIndex;
+    thumb.classList.toggle("is-active", isActive);
+    thumb.setAttribute("aria-current", isActive ? "true" : "false");
+  });
+}
+
+/** Переключение на следующий (+) или предыдущий (−) слайд. */
+function stepGallery(delta) {
+  showGallerySlide(galleryIndex + delta);
+}
+
+/**
+ * Готовит галерею под товар: стрелки, счётчик и миниатюры
+ * показываем только при двух и более фото.
+ */
+function renderGallery(product) {
+  galleryImages = getGalleryImages(product);
+  galleryIndex = 0;
+
+  const hasMany = galleryImages.length > 1;
+  const thumbs = $("#galleryThumbs");
+  const prev = $("#galleryPrev");
+  const next = $("#galleryNext");
+  const counter = $("#galleryCounter");
+
+  /* Стрелки и счётчик — только если фото больше одного */
+  [prev, next, counter].forEach((node) => {
+    if (node) node.hidden = !hasMany;
+  });
+
+  if (thumbs) {
+    if (hasMany) {
+      thumbs.hidden = false;
+      thumbs.replaceChildren(
+        ...galleryImages.map((src, index) =>
+          el(
+            "button",
+            {
+              class: `gallery-thumb${index === 0 ? " is-active" : ""}`,
+              type: "button",
+              dataset: { index: String(index) },
+              "aria-label": `Фото ${index + 1} из ${galleryImages.length}`,
+              "aria-current": index === 0 ? "true" : "false",
+            },
+            [
+              el("img", {
+                src,
+                alt: "",
+                width: "62",
+                height: "47",
+                loading: "lazy",
+                decoding: "async",
+              }),
+            ]
+          )
+        )
+      );
+    } else {
+      thumbs.hidden = true;
+      thumbs.replaceChildren();
+    }
+  }
+
+  /* Встаём на нужный слайд (в том числе с учётом варианта) */
+  const target = hasMany ? getVariantImageIndex(product) : 0;
+  showGallerySlide(target);
+}
+
+/**
+ * Ищет индекс фото, соответствующего выбранному варианту.
+ * Вариант «Коричневый — 4XL» сопоставляется с файлом kurtka-brown.jpg
+ * по слову «коричнев» → «brown». Если совпадения нет — возвращает -1.
+ */
+function getVariantImageIndex(product) {
+  const variant = product.variants.find((item) => item.id === modalVariantId);
+  if (!variant || !galleryImages.length) return -1;
+
+  /* Английские соответствия частых цветов в именах файлов */
+  const COLORS = {
+    чёрн: "black",
+    черн: "black",
+    brown: "brown",
+    коричн: "brown",
+    бел: "white",
+    красн: "red",
+    зелён: "green",
+    зелен: "green",
+    син: "blue",
+    сер: "grey",
+  };
+
+  const label = variant.label.toLowerCase();
+
+  /* 1) Прямое совпадение слова из названия варианта с именем файла */
+  for (const [ru, en] of Object.entries(COLORS)) {
+    if (!label.includes(ru)) continue;
+    const idx = galleryImages.findIndex((src) => src.toLowerCase().includes(en));
+    if (idx >= 0) return idx;
+  }
+
+  /* 2) Любое слово варианта, встречающееся в пути к фото */
+  const words = label.split(/[^a-zа-яё0-9]+/i).filter((w) => w.length >= 4);
+  for (const word of words) {
+    const idx = galleryImages.findIndex((src) => src.toLowerCase().includes(word));
+    if (idx >= 0) return idx;
+  }
+
+  return -1;
+}
+
+/** Обработчик touchstart на области фото. */
+function onGalleryTouchStart(event) {
+  const touch = event.changedTouches && event.changedTouches[0];
+  if (!touch) return;
+  galleryTouchStartX = touch.clientX;
+  galleryTouchStartY = touch.clientY;
+}
+
+/** Обработчик touchend: определяет свайп влево/вправо. */
+function onGalleryTouchEnd(event) {
+  if (galleryTouchStartX === null) return;
+  const touch = event.changedTouches && event.changedTouches[0];
+  if (!touch) return;
+
+  const dx = touch.clientX - galleryTouchStartX;
+  const dy = touch.clientY - galleryTouchStartY;
+  galleryTouchStartX = null;
+  galleryTouchStartY = null;
+
+  /* Вертикальное движение сильнее — это прокрутка, а не свайп */
+  if (Math.abs(dx) < SWIPE_THRESHOLD || Math.abs(dx) <= Math.abs(dy)) return;
+  if (galleryImages.length < 2) return;
+
+  /* Свайп влево — следующее фото, вправо — предыдущее */
+  stepGallery(dx < 0 ? 1 : -1);
+}
+
 /** Открывает модальное окно товара. */
 function openProductModal(productId, variantId) {
   const product = getProductById(productId);
@@ -2246,11 +2433,8 @@ function renderModal() {
     if (node) node.textContent = value;
   };
 
-  const image = $("#modalImage");
-  if (image) {
-    image.src = product.image;
-    image.alt = product.name;
-  }
+  /* Галерея: стрелки, счётчик, миниатюры и фото под выбранный вариант */
+  renderGallery(product);
 
   set("#modalCategory", CATEGORY_LABELS[product.category] || "");
   set("#modalTitle", product.name);
@@ -3492,6 +3676,13 @@ function init() {
 
   $("#telegramOrderBtn")?.addEventListener("click", sendOrderToTelegram);
 
+  /* --- Галерея: свайп на телефоне --- */
+  const gallery = $("#modalGallery");
+  if (gallery) {
+    gallery.addEventListener("touchstart", onGalleryTouchStart, { passive: true });
+    gallery.addEventListener("touchend", onGalleryTouchEnd, { passive: true });
+  }
+
   /* --- Модальное окно --- */
   $("#productModal")?.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
@@ -3499,6 +3690,24 @@ function init() {
 
     if (target.closest("[data-close-modal]")) {
       closeProductModal();
+      return;
+    }
+
+    /* Стрелки галереи */
+    if (target.closest("#galleryPrev")) {
+      stepGallery(-1);
+      return;
+    }
+
+    if (target.closest("#galleryNext")) {
+      stepGallery(1);
+      return;
+    }
+
+    /* Клик по миниатюре */
+    const thumb = target.closest("#galleryThumbs .gallery-thumb");
+    if (thumb) {
+      showGallerySlide(Number(thumb.dataset.index) || 0);
       return;
     }
 
@@ -3551,6 +3760,20 @@ function init() {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       closeTopLayer();
+      return;
+    }
+
+    /* Стрелки листают фото, если открыто окно товара.
+       Поля ввода не перехватываем — там стрелки двигают курсор. */
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      const productModal = $("#productModal");
+      const isModalOpen = productModal && !productModal.hidden;
+      const inField = event.target instanceof Element && event.target.closest("input, textarea, select");
+
+      if (isModalOpen && !inField && galleryImages.length > 1) {
+        event.preventDefault();
+        stepGallery(event.key === "ArrowRight" ? 1 : -1);
+      }
       return;
     }
 

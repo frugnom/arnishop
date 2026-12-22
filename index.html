@@ -602,8 +602,26 @@
       </button>
 
       <div class="modal__media">
-        <img id="modalImage" src="assets/p1.svg" alt="" width="800" height="600" decoding="async">
-        <span class="badge" id="modalBadge" hidden></span>
+        <div class="modal__media-inner">
+          <!-- Главное фото + стрелки и счётчик поверх него -->
+          <div class="gallery" id="modalGallery">
+            <img id="modalImage" src="assets/p1.svg" alt="" width="800" height="600" decoding="async">
+
+            <span class="badge modal__media-badge" id="modalBadge" hidden></span>
+
+            <button class="gallery__arrow gallery__arrow--prev" type="button" id="galleryPrev" aria-label="Предыдущее фото" hidden>
+              ‹
+            </button>
+            <button class="gallery__arrow gallery__arrow--next" type="button" id="galleryNext" aria-label="Следующее фото" hidden>
+              ›
+            </button>
+
+            <span class="gallery__counter" id="galleryCounter" aria-live="polite" hidden>1 / 1</span>
+          </div>
+
+          <!-- Миниатюры всех фото товара -->
+          <div class="gallery-thumbs" id="galleryThumbs" role="group" aria-label="Фотографии товара" hidden></div>
+        </div>
       </div>
 
       <div class="modal__content">
