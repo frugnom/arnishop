@@ -1810,6 +1810,34 @@ legend {
   font-size: var(--fs-base);
 }
 
+/* Статус отправки заказа менеджеру в Telegram */
+.order-success__status {
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  text-align: left;
+}
+
+.order-success__status:empty {
+  display: none;
+}
+
+.order-success__status.is-ok {
+  border-color: rgba(74, 222, 128, 0.35);
+  color: var(--color-success);
+}
+
+.order-success__status.is-warn {
+  border-color: rgba(248, 113, 113, 0.35);
+  color: var(--color-danger);
+}
+
 .order-success__info {
   display: flex;
   flex-direction: column;

@@ -28,6 +28,8 @@ import {
   LEGAL_DOCUMENTS,
   getLegalDocument,
   fillLegalTemplate,
+  TG_BOT_TOKEN,
+  TG_CHAT_ID,
 } from "./products.js";
 
 /* ============================================================================
@@ -57,6 +59,9 @@ const selectedVariants = {};
 
 /* Активный промокод: { code, discount, description } | null. */
 let activePromo = null;
+
+/* Идёт отправка заказа в Telegram — защита от повторных нажатий. */
+let submitInFlight = false;
 
 /* Текущее состояние интерфейса. */
 const state = {
@@ -154,6 +159,24 @@ function storageRemove(key) {
 /* ============================================================================
    ФОРМИРОВАНИЕ ССЫЛОК TELEGRAM
    ========================================================================== */
+
+/**
+ * Экранирует пользовательские данные для parse_mode: "HTML".
+ * Telegram принимает только &lt; &gt; &amp;, а любой «сырой» символ <
+ * или & ломает разметку и заставляет API вернуть 400.
+ */
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+/** Курсивная строка, если значение есть, иначе «—». */
+function htmlValue(value, fallback = "—") {
+  const text = String(value ?? "").trim();
+  return text ? escapeHtml(text) : fallback;
+}
 
 /**
  * Строит ссылку вида https://t.me/{ник}?text=закодированный текст.
@@ -615,8 +638,9 @@ function renderCart() {
   const telegramBtn = $("#telegramOrderBtn");
   if (telegramBtn) telegramBtn.disabled = isEmpty;
 
+  /* Во время отправки кнопку не трогаем — иначе её можно нажать повторно */
   const submitBtn = $("#submitOrderBtn");
-  if (submitBtn) submitBtn.disabled = isEmpty;
+  if (submitBtn && !submitInFlight) submitBtn.disabled = isEmpty;
 }
 
 /* ============================================================================
@@ -987,6 +1011,69 @@ function buildOrderMessage() {
   return lines.join("\n");
 }
 
+/**
+ * Собирает то же содержимое заказа, но в HTML-разметке Telegram.
+ * Поддерживаются только теги, которые понимает parse_mode "HTML":
+ * <b>, <i>, <s>, <u>, <code>, <pre>, <a href="">.
+ *
+ * @param {object} order — снимок заказа (см. createOrderSnapshot)
+ */
+function buildOrderMessageHtml(order) {
+  const { totals, option, customer, number } = order;
+  const parts = [];
+
+  parts.push("🛍 <b>НОВЫЙ ЗАКАЗ В ARNISHOP</b>");
+  parts.push(`<b>№ ${escapeHtml(number)}</b>`);
+  parts.push("");
+
+  /* --- Состав заказа --- */
+  parts.push("📦 <b>Состав заказа</b>");
+  totals.lines.forEach((line, index) => {
+    parts.push(
+      `${index + 1}. <b>${escapeHtml(line.product.name)}</b>\n` +
+        `    ${escapeHtml(line.variant.label)} × ${line.qty} = ${formatPrice(line.lineTotal)}`
+    );
+  });
+  parts.push("");
+
+  /* --- Итоги --- */
+  parts.push("💰 <b>Итоги</b>");
+  parts.push(`Товары: ${formatPrice(totals.subtotal)}`);
+
+  if (order.promo && totals.discount > 0) {
+    const percent = Math.round(order.promo.discount * 100);
+    parts.push(`Промокод <code>${escapeHtml(order.promo.code)}</code> (−${percent}%): −${formatPrice(totals.discount)}`);
+  } else {
+    parts.push("Промокод: не применён");
+  }
+
+  const deliveryText = totals.delivery === 0 ? "бесплатно" : formatPrice(totals.delivery);
+  parts.push(`Доставка: ${deliveryText}`);
+  parts.push(`<b>ИТОГО: ${formatPrice(totals.total)}</b>`);
+  parts.push("");
+
+  /* --- Доставка --- */
+  parts.push("🚚 <b>Доставка</b>");
+  parts.push(`Способ: ${htmlValue(option ? option.label : "")}`);
+  parts.push(`Адрес: ${htmlValue(order.address)}`);
+  parts.push("");
+
+  /* --- Получатель --- */
+  parts.push("👤 <b>Получатель</b>");
+  parts.push(`ФИО: ${htmlValue(customer.name)}`);
+  parts.push(`Телефон: ${htmlValue(customer.phone)}`);
+  parts.push(`Telegram/Email: ${htmlValue(customer.contact, "не указан")}`);
+
+  /* --- Комментарий --- */
+  if (customer.comment) {
+    parts.push("");
+    parts.push("📝 <b>Комментарий клиента</b>");
+    parts.push(escapeHtml(customer.comment));
+  }
+
+  return parts.join("\n");
+}
+
 /** Открывает Telegram с текстом заказа (после проверки формы). */
 function sendOrderToTelegram() {
   if (getCartLines().length === 0) {
@@ -1000,39 +1087,116 @@ function sendOrderToTelegram() {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
-/** Показывает экран успешного заказа. */
-function showOrderSuccess() {
+/**
+ * Снимок заказа «на момент оформления».
+ * Важно: корзина и промокод очищаются при показе экрана успеха,
+ * поэтому все данные фиксируем заранее — иначе итоги превратятся в ноль.
+ */
+function createOrderSnapshot(number) {
   const totals = calculateTotals();
-  const delivery = getSelectedDelivery();
+  const option = getSelectedDelivery();
   const customer = readCustomerForm();
 
-  const order = {
-    number: generateOrderNumber(),
-    total: totals.total,
-    delivery: delivery ? delivery.label : "—",
-    address: formatDeliveryAddress(customer, delivery),
-    customer: customer.name,
+  return {
+    number,
+    totals,
+    option,
+    customer,
+    promo: activePromo ? { ...activePromo } : null,
+    address: formatDeliveryAddress(customer, option),
     createdAt: new Date().toISOString(),
   };
+}
 
-  storageSet(STORAGE_KEYS.order, order);
+/**
+ * Отправляет заказ в Telegram через Bot API.
+ * Возвращает { ok, error } — экран успеха показывается в любом случае,
+ * чтобы покупатель не оставался без подтверждения при сбое сети.
+ */
+async function sendOrderToBot(order) {
+  const url = `https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage`;
+  const text = buildOrderMessageHtml(order);
+
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: TG_CHAT_ID,
+        parse_mode: "HTML",
+        disable_web_page_preview: true,
+        text,
+      }),
+    });
+
+    let data = null;
+    try {
+      data = await response.json();
+    } catch (parseError) {
+      data = null;
+    }
+
+    if (!response.ok || !data || data.ok !== true) {
+      const description = data && data.description ? data.description : `HTTP ${response.status}`;
+      return { ok: false, error: description };
+    }
+
+    return { ok: true, error: null };
+  } catch (networkError) {
+    return { ok: false, error: networkError?.message || "Ошибка сети" };
+  }
+}
+
+/** Показывает экран успешного заказа. */
+function showOrderSuccess(order, botResult) {
+  const totals = order.totals;
+  const customer = order.customer;
+
+  storageSet(STORAGE_KEYS.order, {
+    number: order.number,
+    total: totals.total,
+    delivery: order.option ? order.option.label : "—",
+    address: order.address,
+    customer: customer.name,
+    createdAt: order.createdAt,
+    deliveredToBot: Boolean(botResult && botResult.ok),
+  });
 
   const numberNode = $("#orderNumber");
   const totalNode = $("#orderTotal");
   const deliveryNode = $("#orderDelivery");
 
   if (numberNode) numberNode.textContent = order.number;
-  if (totalNode) totalNode.textContent = formatPrice(order.total);
-  if (deliveryNode) deliveryNode.textContent = order.delivery;
+  if (totalNode) totalNode.textContent = formatPrice(totals.total);
+  if (deliveryNode) deliveryNode.textContent = order.option ? order.option.label : "—";
 
   const addressNode = $("#orderAddress");
   const addressRow = $("#orderAddressRow");
   if (addressNode) addressNode.textContent = order.address || "—";
   if (addressRow) addressRow.hidden = !order.address;
 
-  /* Кнопка Telegram на экране успеха ведёт на тот же заказ */
+  /* Кнопка «Написать менеджеру» ведёт в чат продавца с номером заказа */
   const tgBtn = $("#orderTelegramBtn");
-  if (tgBtn) tgBtn.setAttribute("href", buildTelegramLink(buildOrderMessage()));
+  if (tgBtn) {
+    const managerText =
+      `Здравствуйте! Оформил заказ ${order.number} в ARNISHOP на сумму ${formatPrice(totals.total)}. ` +
+      `Хочу уточнить детали.`;
+    tgBtn.setAttribute("href", buildTelegramLink(managerText));
+  }
+
+  /* Сообщение о том, дошёл ли заказ до бота */
+  const statusNode = $("#orderBotStatus");
+  if (statusNode) {
+    if (botResult && botResult.ok) {
+      statusNode.textContent = "Заказ отправлен. Мы свяжемся с вами в течение рабочего дня.";
+      statusNode.className = "order-success__status is-ok";
+    } else {
+      statusNode.textContent =
+        "Заказ сохранён, но уведомление менеджеру не ушло — напишите ему в Telegram, " +
+        "чтобы ускорить обработку.";
+      statusNode.className = "order-success__status is-warn";
+    }
+  }
 
   /* Переключение экранов */
   const cartMain = $("#cartMain");
@@ -1068,6 +1232,52 @@ function showOrderSuccess() {
   if (body) body.scrollTop = 0;
 
   showToast(`Заказ ${order.number} оформлен`);
+}
+
+/**
+ * Полный цикл оформления: блокировка кнопки → отправка в бот → экран успеха.
+ */
+async function submitOrder(button) {
+  if (submitInFlight) return;
+  if (getCartLines().length === 0) {
+    showToast("Корзина пуста");
+    return;
+  }
+
+  if (!ensureFormValid()) return;
+
+  /* --- Блокируем кнопку и меняем её текст на время отправки --- */
+  submitInFlight = true;
+  const originalContent = button ? button.innerHTML : "";
+
+  if (button) {
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.textContent = "Отправка заказа...";
+  }
+
+  const telegramBtn = $("#telegramOrderBtn");
+  if (telegramBtn) telegramBtn.disabled = true;
+
+  let result;
+  try {
+    /* Снимок фиксируем ДО очистки корзины */
+    const order = createOrderSnapshot(generateOrderNumber());
+    result = await sendOrderToBot(order);
+    showOrderSuccess(order, result);
+  } finally {
+    /* Возвращаем кнопку в исходное состояние и снимаем блокировку */
+    if (button) {
+      button.innerHTML = originalContent;
+      button.disabled = true; /* корзина уже очищена — повтор не нужен */
+      button.removeAttribute("aria-busy");
+    }
+    submitInFlight = false;
+  }
+
+  if (result && !result.ok) {
+    showToast("Не удалось уведомить менеджера — напишите ему в Telegram");
+  }
 }
 
 /** Сбрасывает корзину в состояние «пусто» для продолжения покупок. */
@@ -1834,16 +2044,11 @@ function init() {
   /* --- Оформление заказа --- */
   $("#checkoutForm")?.addEventListener("submit", (event) => {
     event.preventDefault();
-
-    if (getCartLines().length === 0) {
-      showToast("Корзина пуста");
-      return;
-    }
-
-    if (!ensureFormValid()) return;
-
-    showOrderSuccess();
+    submitOrder($("#submitOrderBtn"));
   });
+
+  /* Кнопка «Подтвердить заказ» лежит вне <form>, поэтому отправка
+     по form="checkoutForm" обрабатывается тем же submit-событием. */
 
   $("#telegramOrderBtn")?.addEventListener("click", sendOrderToTelegram);
 
