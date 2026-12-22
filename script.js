@@ -18,6 +18,7 @@ import {
   CATEGORY_LABELS,
   DELIVERY_OPTIONS,
   CATALOG,
+  REVIEWS,
   getProductById,
   formatPrice,
   findPromoCode,
@@ -66,6 +67,9 @@ let activePromo = null;
 
 /* Идёт отправка заказа в Telegram — защита от повторных нажатий. */
 let submitInFlight = false;
+
+/* Идёт отправка вопроса из чата поддержки — защита от дублей. */
+let chatInFlight = false;
 
 /* Текущее состояние интерфейса. */
 const state = {
@@ -1343,6 +1347,717 @@ async function deliverOrder(order) {
   return { ok, channels, errors };
 }
 
+/* ============================================================================
+   ЧАТ ПОДДЕРЖКИ
+   ----------------------------------------------------------------------------
+   Вопрос клиента уходит в те же два канала, что и заказы:
+   Telegram через Cloudflare Worker и почта через Web3Forms.
+   Достаточно, чтобы сработал хотя бы один — вопрос не потеряется.
+   ========================================================================== */
+
+/* Ограничения полей — защита от гигантских сообщений. */
+const CHAT_LIMITS = {
+  contact: 120,
+  message: 1000,
+};
+
+/** Экранирование для parse_mode: "HTML" в Telegram. */
+function chatEscape(value) {
+  return escapeHtml(value);
+}
+
+/** Текст вопроса в HTML-разметке Telegram. */
+function buildChatMessageHtml(contact, question) {
+  const parts = [];
+  parts.push("💬 <b>Новый вопрос в поддержку ARNISHOP</b>");
+  parts.push("");
+  parts.push(`👤 <b>Контакт:</b> ${chatEscape(contact)}`);
+  parts.push("");
+  parts.push("📝 <b>Вопрос:</b>");
+  parts.push(chatEscape(question));
+  parts.push("");
+  parts.push(`🕒 ${chatEscape(formatDateTime(new Date()))}`);
+  return parts.join("\n");
+}
+
+/** Текст вопроса для письма (Web3Forms). */
+function buildChatMessageText(contact, question) {
+  return [
+    "💬 НОВЫЙ ВОПРОС В ПОДДЕРЖКУ ARNISHOP",
+    "",
+    `Контакт: ${contact}`,
+    "",
+    "Вопрос:",
+    question,
+    "",
+    `Отправлено: ${formatDateTime(new Date())}`,
+  ].join("\n");
+}
+
+/** Дата и время в читаемом виде (Владивосток). */
+function formatDateTime(date) {
+  try {
+    return new Intl.DateTimeFormat("ru-RU", {
+      dateStyle: "short",
+      timeStyle: "short",
+      timeZone: "Asia/Vladivostok",
+    }).format(date);
+  } catch (error) {
+    return date.toISOString();
+  }
+}
+
+/** Канал Telegram для вопроса поддержки. */
+async function sendChatToTelegram(contact, question) {
+  const url = `${TG_API_BASE}/bot${TG_BOT_TOKEN}/sendMessage`;
+
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: TG_CHAT_ID,
+        parse_mode: "HTML",
+        disable_web_page_preview: true,
+        text: buildChatMessageHtml(contact, question),
+      }),
+    });
+
+    const data = await readJsonSafe(response);
+
+    if (!response.ok || !data || data.ok !== true) {
+      return { channel: "telegram", ok: false, error: (data && data.description) || `HTTP ${response.status}` };
+    }
+
+    return { channel: "telegram", ok: true, error: null };
+  } catch (networkError) {
+    return { channel: "telegram", ok: false, error: networkError?.message || "Ошибка сети" };
+  }
+}
+
+/** Канал почты для вопроса поддержки. */
+async function sendChatToEmail(contact, question) {
+  const url = "https://api.web3forms.com/submit";
+
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        access_key: WEB3FORMS_KEY,
+        subject: "Вопрос в поддержку ARNISHOP",
+        from_name: "ARNISHOP — чат поддержки",
+        message: buildChatMessageText(contact, question),
+      }),
+    });
+
+    const data = await readJsonSafe(response);
+
+    if (!response.ok || !data || data.success !== true) {
+      return { channel: "email", ok: false, error: (data && data.message) || `HTTP ${response.status}` };
+    }
+
+    return { channel: "email", ok: true, error: null };
+  } catch (networkError) {
+    return { channel: "email", ok: false, error: networkError?.message || "Ошибка сети" };
+  }
+}
+
+/** Отправляет вопрос параллельно в оба канала. */
+async function deliverChatQuestion(contact, question) {
+  const results = await Promise.allSettled([sendChatToTelegram(contact, question), sendChatToEmail(contact, question)]);
+
+  const channels = results.map((result, index) => {
+    const name = index === 0 ? "telegram" : "email";
+    if (result.status === "fulfilled") return result.value;
+    return { channel: name, ok: false, error: result.reason?.message || "Неизвестная ошибка" };
+  });
+
+  return {
+    ok: channels.some((channel) => channel.ok),
+    channels,
+    errors: channels.filter((channel) => !channel.ok).map((channel) => `${channel.channel}: ${channel.error}`),
+  };
+}
+
+/* ------------------------------ UI чата ---------------------------------- */
+
+/** Добавляет сообщение в ленту чата. */
+function appendChatMessage({ role = "manager", text, actions = null, variant = "" }) {
+  const body = $("#chatBody");
+  if (!body) return null;
+
+  const isClient = role === "client";
+  const classes = ["chat-msg", `chat-msg--${isClient ? "client" : "manager"}`];
+  if (variant) classes.push(`chat-msg--${variant}`);
+
+  const bubble = el("p", { class: "chat-msg__bubble", text });
+  const wrap = el("div", { class: classes.join(" ") });
+
+  if (!isClient) {
+    wrap.append(el("span", { class: "chat-msg__avatar", "aria-hidden": "true", text: "A" }));
+  }
+
+  /* Кнопка-действие внутри сообщения (например, «Перейти в Telegram») */
+  if (actions && actions.length) {
+    const bubbleWrap = el("div", { class: "chat-msg__actions" });
+    actions.forEach((action) => {
+      bubbleWrap.append(
+        el(
+          "a",
+          {
+            class: "btn btn--tg",
+            href: action.href,
+            target: "_blank",
+            rel: "noopener noreferrer",
+          },
+          [icon("telegram", "icon icon--sm"), action.label]
+        )
+      );
+    });
+    bubble.append(bubbleWrap);
+  }
+
+  wrap.append(bubble);
+  body.append(wrap);
+
+  /* Прокручиваем ленту к последнему сообщению */
+  body.scrollTop = body.scrollHeight;
+  return wrap;
+}
+
+/** Показывает/скрывает окно чата. */
+function setChatOpen(open) {
+  const panel = $("#chatPanel");
+  const launcher = $("#chatOpen");
+  if (!panel) return;
+
+  if (open) {
+    panel.hidden = false;
+    launcher?.setAttribute("aria-expanded", "true");
+    launcher?.setAttribute("aria-label", "Закрыть чат поддержки");
+    /* Фокус на первое поле — удобно писать сразу */
+    window.requestAnimationFrame(() => $("#chatContact")?.focus({ preventScroll: true }));
+    const body = $("#chatBody");
+    if (body) body.scrollTop = body.scrollHeight;
+  } else {
+    panel.hidden = true;
+    launcher?.setAttribute("aria-expanded", "false");
+    launcher?.setAttribute("aria-label", "Чат поддержки");
+    launcher?.focus?.({ preventScroll: true });
+  }
+}
+
+/** Ошибка поля чата. */
+function setChatFieldError(inputId, errorId, message) {
+  const input = $(`#${inputId}`);
+  const error = $(`#${errorId}`);
+  const field = input?.closest(".field");
+
+  if (message) {
+    field?.classList.add("is-invalid");
+    input?.setAttribute("aria-invalid", "true");
+    if (error) {
+      error.textContent = message;
+      error.hidden = false;
+    }
+  } else {
+    field?.classList.remove("is-invalid");
+    input?.removeAttribute("aria-invalid");
+    if (error) {
+      error.textContent = "";
+      error.hidden = true;
+    }
+  }
+}
+
+/**
+ * Обработчик «Отправить вопрос»:
+ * валидирует поля, показывает сообщение и автоответ.
+ */
+async function submitChatQuestion(button) {
+  if (chatInFlight) return;
+
+  const contactInput = $("#chatContact");
+  const messageInput = $("#chatMessage");
+  const contact = (contactInput?.value || "").trim();
+  const question = (messageInput?.value || "").trim();
+
+  let valid = true;
+
+  if (!contact) {
+    setChatFieldError("chatContact", "chatContactError", "Укажите, как с вами связаться");
+    valid = false;
+  } else if (!isValidContact(contact) && !isValidPhone(contact)) {
+    setChatFieldError("chatContact", "chatContactError", "Укажите @ник в Telegram или телефон");
+    valid = false;
+  } else {
+    setChatFieldError("chatContact", "chatContactError", "");
+  }
+
+  if (!question) {
+    setChatFieldError("chatMessage", "chatMessageError", "Напишите ваш вопрос");
+    valid = false;
+  } else {
+    setChatFieldError("chatMessage", "chatMessageError", "");
+  }
+
+  if (!valid) {
+    (contact ? messageInput : contactInput)?.focus();
+    return;
+  }
+
+  /* --- Блокируем кнопку на время отправки --- */
+  chatInFlight = true;
+  const original = button ? button.innerHTML : "";
+  if (button) {
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.textContent = "Отправляем...";
+  }
+
+  const safeContact = contact.slice(0, CHAT_LIMITS.contact);
+  const safeQuestion = question.slice(0, CHAT_LIMITS.message);
+
+  const result = await deliverChatQuestion(safeContact, safeQuestion);
+
+  if (button) {
+    button.innerHTML = original;
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+  }
+  chatInFlight = false;
+
+  if (!result.ok) {
+    appendChatMessage({
+      role: "manager",
+      variant: "error",
+      text: "Не удалось отправить вопрос — проверьте соединение и попробуйте ещё раз.",
+    });
+    return;
+  }
+
+  /* 1. Сообщение клиента в ленте */
+  appendChatMessage({ role: "client", text: safeQuestion });
+
+  /* 2. Автоответ менеджера с кнопкой перехода в Telegram */
+  appendChatMessage({
+    role: "manager",
+    variant: "reply",
+    text: "Сообщение передано менеджеру! Ответим вам в Telegram или по телефону в ближайшее время.",
+    actions: [{ href: TELEGRAM_URL, label: `Перейти в Telegram @${TELEGRAM_USERNAME}` }],
+  });
+
+  /* 3. Поля очищаем — вопрос уже отправлен */
+  if (contactInput) contactInput.value = "";
+  if (messageInput) messageInput.value = "";
+
+  syncChatChipsState();
+}
+
+/** Кнопки-подсказки не должны быть активны, когда вопрос не пустой. */
+function syncChatChipsState() {
+  const messageInput = $("#chatMessage");
+  const hasText = Boolean((messageInput?.value || "").trim());
+  $$("#chatChips .chat-chip").forEach((chip) => {
+    chip.classList.toggle("is-used", hasText);
+  });
+}
+
+/* ============================================================================
+   ОТЗЫВЫ ПОКУПАТЕЛЕЙ
+   ----------------------------------------------------------------------------
+   Секция на главной выводит стартовые отзывы из products.js (REVIEWS).
+   Новый отзыв из модального окна уходит в те же два канала (Telegram и почта)
+   и попадает на сайт после модерации.
+   ========================================================================== */
+
+/* Выбранная в форме оценка (0 — не выбрана). */
+let reviewRating = 0;
+
+/* Идёт отправка отзыва. */
+let reviewInFlight = false;
+
+const REVIEW_MESSAGE_MAX = 1000;
+
+/* Пары «поле -> элемент ошибки» и подписи для проверки обязательных полей. */
+const REVIEW_FIELDS = [
+  { input: "reviewAuthor", error: "authorError", message: "Укажите ваше имя" },
+  { input: "reviewCity", error: "reviewCityError", message: "Укажите город" },
+  { input: "reviewProduct", error: "productError", message: "Укажите товар или номер заказа" },
+  { input: "reviewText", error: "textError", message: "Напишите текст отзыва" },
+  { input: "reviewContact", error: "reviewContactError", message: "" },
+];
+
+/** Строка из N звёзд: «★★★★★». */
+function buildStars(rating) {
+  const value = Math.max(0, Math.min(5, Math.round(Number(rating) || 0)));
+  return "★".repeat(value) + "☆".repeat(5 - value);
+}
+
+/** Форматирует дату отзыва «2026-12-14» -> «14 декабря 2026». */
+function formatReviewDate(iso) {
+  const date = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  try {
+    return new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric" }).format(date);
+  } catch (error) {
+    return iso;
+  }
+}
+
+/** Средняя оценка и количество отзывов. */
+function getReviewsSummary(reviews) {
+  const list = Array.isArray(reviews) ? reviews : [];
+  if (!list.length) return { average: 0, count: 0 };
+
+  const total = list.reduce((sum, review) => sum + (Number(review.rating) || 0), 0);
+  return {
+    average: Math.round((total / list.length) * 10) / 10,
+    count: list.length,
+  };
+}
+
+/** Одна карточка отзыва. */
+function createReviewCard(review) {
+  const card = el("article", { class: "review-card", dataset: { id: review.id } });
+
+  const top = el("div", { class: "review-card__top" });
+  const who = el("div");
+  who.append(
+    el("p", { class: "review-card__author", text: review.author }),
+    el("p", { class: "review-card__city", text: review.city })
+  );
+
+  top.append(
+    who,
+    el("span", {
+      class: "review-card__stars",
+      text: buildStars(review.rating),
+      title: `${review.rating} из 5`,
+      "aria-label": `Оценка ${review.rating} из 5`,
+    })
+  );
+
+  card.append(top);
+
+  if (review.verified) {
+    card.append(el("span", { class: "review-card__verified", text: "✓ Покупка подтверждена" }));
+  }
+
+  if (review.product) card.append(el("p", { class: "review-card__product", text: review.product }));
+  card.append(el("p", { class: "review-card__text", text: review.text }));
+
+  if (review.date) {
+    card.append(el("time", { class: "review-card__date", text: formatReviewDate(review.date) }));
+  }
+
+  return card;
+}
+
+/** Рисует секцию: сводку и сетку отзывов. */
+function renderReviews() {
+  const grid = $("#reviewsGrid");
+  const ratingNode = $("#reviewsRating");
+  const starsNode = $("#reviewsStars");
+  const countNode = $("#reviewsCount");
+
+  /* Берём отзывы из products.js; если там пусто — секция просто пустая */
+  const reviews = Array.isArray(REVIEWS) ? REVIEWS : [];
+  const summary = getReviewsSummary(reviews);
+
+  if (ratingNode) {
+    ratingNode.textContent = summary.count ? `${summary.average.toFixed(1)} / 5.0` : "—";
+  }
+  if (starsNode) starsNode.textContent = buildStars(summary.average);
+  if (countNode) {
+    const word = summary.count === 1 ? "отзыв" : summary.count < 5 ? "отзыва" : "отзывов";
+    countNode.textContent = `На основе ${summary.count} ${word}`;
+  }
+
+  if (grid) {
+    grid.replaceChildren(...reviews.map(createReviewCard));
+    revealGridItems(grid);
+  }
+
+  /* Подсказки в поле «какой товар» — названия из каталога */
+  const datalist = $("#reviewProductList");
+  if (datalist) {
+    datalist.replaceChildren(
+      ...CATALOG.map((product) => el("option", { value: product.name }))
+    );
+  }
+}
+
+/* ------------------------- Модальное окно отзыва ------------------------- */
+
+/** Подсвечивает звёзды до выбранной включительно. */
+function syncReviewStars(value) {
+  $$("#reviewStars .rating-star").forEach((star) => {
+    const starValue = Number(star.dataset.rating);
+    star.classList.toggle("is-active", starValue <= value);
+    star.setAttribute("aria-checked", starValue === value ? "true" : "false");
+  });
+}
+
+/** Ошибка поля формы отзыва. */
+function setReviewFieldError(inputId, errorId, message) {
+  const input = $(`#${inputId}`);
+  const error = $(`#${errorId}`);
+  const field = input?.closest(".field");
+
+  if (message) {
+    field?.classList.add("is-invalid");
+    input?.setAttribute("aria-invalid", "true");
+    if (error) {
+      error.textContent = message;
+      error.hidden = false;
+    }
+  } else {
+    field?.classList.remove("is-invalid");
+    input?.removeAttribute("aria-invalid");
+    if (error) {
+      error.textContent = "";
+      error.hidden = true;
+    }
+  }
+}
+
+/** Открывает модальное окно отзыва. */
+function openReviewModal() {
+  const modal = $("#reviewModal");
+  if (!modal || !modal.hidden) return;
+
+  /* Сбрасываем на чистую форму при каждом открытии */
+  reviewRating = 0;
+  syncReviewStars(0);
+  $("#reviewForm")?.reset?.();
+  $("#reviewForm")?.removeAttribute?.("hidden");
+  const done = $("#reviewDone");
+  if (done) done.hidden = true;
+  const form = $("#reviewForm");
+  if (form) form.hidden = false;
+
+  /* Явные пары «поле -> сообщение об ошибке»: id уникальны для модалки,
+     чтобы не пересекаться с полями форм заказа и чата. */
+  REVIEW_FIELDS.forEach(({ input, error }) => setReviewFieldError(input, error, ""));
+  const ratingError = $("#ratingError");
+  if (ratingError) ratingError.hidden = true;
+
+  state.lastFocused = document.activeElement;
+  modal.hidden = false;
+  document.body.classList.add("is-locked");
+
+  requestAnimationFrame(() => {
+    modal.classList.add("is-open");
+    modal.querySelector("[data-close-review].icon-btn")?.focus({ preventScroll: true });
+  });
+}
+
+/** Закрывает модальное окно отзыва. */
+function closeReviewModal() {
+  const modal = $("#reviewModal");
+  if (!modal || modal.hidden) return;
+
+  modal.classList.remove("is-open");
+
+  window.setTimeout(() => {
+    modal.hidden = true;
+    if (
+      !$("#productModal")?.classList.contains("is-open") &&
+      !$("#cartDrawer")?.classList.contains("is-open") &&
+      !$("#mobileMenu")?.classList.contains("is-open") &&
+      !$("#legalModal")?.classList.contains("is-open") &&
+      !$("#trackModal")?.classList.contains("is-open")
+    ) {
+      document.body.classList.remove("is-locked");
+    }
+    if (state.lastFocused instanceof HTMLElement) {
+      state.lastFocused.focus({ preventScroll: true });
+    }
+  }, 200);
+}
+
+/** Текст отзыва для Telegram. */
+function buildReviewMessageHtml(review) {
+  const parts = [
+    "⭐ <b>Новый отзыв на сайте ARNISHOP</b>",
+    "",
+    `👤 <b>Имя:</b> ${escapeHtml(review.author)}`,
+    `🏙 <b>Город:</b> ${escapeHtml(review.city)}`,
+    `📦 <b>Товар/заказ:</b> ${escapeHtml(review.product)}`,
+    `⭐ <b>Оценка:</b> ${review.rating} / 5 (${buildStars(review.rating)})`,
+    "",
+    "📝 <b>Отзыв:</b>",
+    escapeHtml(review.text),
+  ];
+
+  if (review.contact) parts.push("", `☎️ <b>Контакт:</b> ${escapeHtml(review.contact)}`);
+  parts.push("", `🕒 ${escapeHtml(formatDateTime(new Date()))}`);
+  return parts.join("\n");
+}
+
+/** Текст отзыва для письма. */
+function buildReviewMessageText(review) {
+  const lines = [
+    "⭐ НОВЫЙ ОТЗЫВ НА САЙТЕ ARNISHOP",
+    "",
+    `Имя: ${review.author}`,
+    `Город: ${review.city}`,
+    `Товар/заказ: ${review.product}`,
+    `Оценка: ${review.rating} из 5`,
+    "",
+    "Отзыв:",
+    review.text,
+  ];
+  if (review.contact) lines.push("", `Контакт: ${review.contact}`);
+  lines.push("", `Отправлено: ${formatDateTime(new Date())}`);
+  return lines.join("\n");
+}
+
+/** Канал Telegram. */
+async function sendReviewToTelegram(review) {
+  try {
+    const response = await fetch(`${TG_API_BASE}/bot${TG_BOT_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: TG_CHAT_ID,
+        parse_mode: "HTML",
+        disable_web_page_preview: true,
+        text: buildReviewMessageHtml(review),
+      }),
+    });
+    const data = await readJsonSafe(response);
+    if (!response.ok || !data || data.ok !== true) {
+      return { channel: "telegram", ok: false, error: (data && data.description) || `HTTP ${response.status}` };
+    }
+    return { channel: "telegram", ok: true, error: null };
+  } catch (networkError) {
+    return { channel: "telegram", ok: false, error: networkError?.message || "Ошибка сети" };
+  }
+}
+
+/** Канал почты. */
+async function sendReviewToEmail(review) {
+  try {
+    const response = await fetch("https://api.web3forms.com/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        access_key: WEB3FORMS_KEY,
+        subject: `Новый отзыв ARNISHOP (${review.rating}/5) — ${review.author}`,
+        from_name: "ARNISHOP — отзывы",
+        message: buildReviewMessageText(review),
+      }),
+    });
+    const data = await readJsonSafe(response);
+    if (!response.ok || !data || data.success !== true) {
+      return { channel: "email", ok: false, error: (data && data.message) || `HTTP ${response.status}` };
+    }
+    return { channel: "email", ok: true, error: null };
+  } catch (networkError) {
+    return { channel: "email", ok: false, error: networkError?.message || "Ошибка сети" };
+  }
+}
+
+/** Отправляет отзыв параллельно в оба канала. */
+async function deliverReview(review) {
+  const results = await Promise.allSettled([sendReviewToTelegram(review), sendReviewToEmail(review)]);
+  const channels = results.map((result, index) => {
+    const name = index === 0 ? "telegram" : "email";
+    if (result.status === "fulfilled") return result.value;
+    return { channel: name, ok: false, error: result.reason?.message || "Неизвестная ошибка" };
+  });
+  return { ok: channels.some((channel) => channel.ok), channels };
+}
+
+/** Обработчик «Отправить отзыв». */
+async function submitReview(button) {
+  if (reviewInFlight) return;
+
+  const data = {
+    rating: reviewRating,
+    author: ($("#reviewAuthor")?.value || "").trim(),
+    city: ($("#reviewCity")?.value || "").trim(),
+    product: ($("#reviewProduct")?.value || "").trim(),
+    text: ($("#reviewText")?.value || "").trim(),
+    contact: ($("#reviewContact")?.value || "").trim(),
+  };
+
+  let valid = true;
+
+  const ratingError = $("#ratingError");
+  if (!data.rating) {
+    if (ratingError) {
+      ratingError.textContent = "Поставьте оценку";
+      ratingError.hidden = false;
+    }
+    valid = false;
+  } else if (ratingError) {
+    ratingError.hidden = true;
+  }
+
+  /* Обязательные поля: имя, город, товар, текст */
+  REVIEW_FIELDS.filter((field) => field.message).forEach(({ input, error, message }) => {
+    const value = ($(`#${input}`)?.value || "").trim();
+    if (!value) {
+      setReviewFieldError(input, error, message);
+      valid = false;
+    } else {
+      setReviewFieldError(input, error, "");
+    }
+  });
+
+  /* Контакт необязателен, но если указан — проверяем формат */
+  if (data.contact && !isValidContact(data.contact) && !isValidPhone(data.contact)) {
+    setReviewFieldError("reviewContact", "reviewContactError", "Укажите @ник в Telegram или телефон");
+    valid = false;
+  } else {
+    setReviewFieldError("reviewContact", "reviewContactError", "");
+  }
+
+  if (!valid) {
+    const firstInvalid = $("#reviewForm .field.is-invalid .field__input");
+    firstInvalid?.focus();
+    return;
+  }
+
+  reviewInFlight = true;
+  const original = button ? button.innerHTML : "";
+  if (button) {
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.textContent = "Отправляем...";
+  }
+
+  const result = await deliverReview({
+    ...data,
+    text: data.text.slice(0, REVIEW_MESSAGE_MAX),
+  });
+
+  if (button) {
+    button.innerHTML = original;
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+  }
+  reviewInFlight = false;
+
+  if (!result.ok) {
+    showToast("Не удалось отправить отзыв — попробуйте ещё раз");
+    return;
+  }
+
+  /* Показываем экран благодарности вместо формы */
+  const form = $("#reviewForm");
+  const done = $("#reviewDone");
+  if (form) form.hidden = true;
+  if (done) done.hidden = false;
+}
+
 /** Показывает экран успешного заказа. */
 function showOrderSuccess(order, delivery) {
   const totals = order.totals;
@@ -2081,6 +2796,12 @@ function trapFocus(container, event) {
 
 /** Закрывает верхний открытый слой по Esc. */
 function closeTopLayer() {
+  const review = $("#reviewModal");
+  if (review && !review.hidden) {
+    closeReviewModal();
+    return true;
+  }
+
   const track = $("#trackModal");
   if (track && !track.hidden) {
     closeTrackModal();
@@ -2571,6 +3292,7 @@ function init() {
   renderTabs();
   renderCatalog();
   renderNewArrivals();
+  renderReviews();
   /* Статические секции готовим к появлению после первой отрисовки */
   initSectionReveal();
   renderDeliveryOptions();
@@ -2842,6 +3564,12 @@ function init() {
     }
 
     if (event.key === "Tab") {
+      const review = $("#reviewModal");
+      if (review && !review.hidden) {
+        trapFocus(review.querySelector(".modal__dialog--review"), event);
+        return;
+      }
+
       const track = $("#trackModal");
       if (track && !track.hidden) {
         trapFocus(track.querySelector(".modal__dialog--track"), event);
@@ -2932,6 +3660,116 @@ function init() {
   });
 
   $("#trackOptions")?.addEventListener("change", syncTrackHint);
+
+  /* --- Отзывы и модальное окно «Оставить отзыв» --- */
+  $("#reviewOpen")?.addEventListener("click", openReviewModal);
+
+  $$("[data-close-review]").forEach((node) => {
+    node.addEventListener("click", closeReviewModal);
+  });
+
+  /* Интерактивные звёзды: наведение подсвечивает, клик фиксирует оценку */
+  const starButtons = $$("#reviewStars .rating-star");
+
+  starButtons.forEach((star) => {
+    const value = Number(star.dataset.rating);
+
+    star.addEventListener("mouseenter", () => syncReviewStars(value));
+    star.addEventListener("focus", () => syncReviewStars(value));
+
+    star.addEventListener("click", () => {
+      reviewRating = value;
+      syncReviewStars(value);
+      const ratingError = $("#ratingError");
+      if (ratingError) ratingError.hidden = true;
+    });
+
+    /* Клавиатура: стрелки переключают оценку */
+    star.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const next = Math.min(5, Math.max(1, value + (event.key === "ArrowRight" ? 1 : -1)));
+      $(`#reviewStars .rating-star[data-rating="${next}"]`)?.focus();
+    });
+  });
+
+  /* Возвращаем подсветку к выбранной оценке, когда курсор уходит */
+  $("#reviewStars")?.addEventListener("mouseleave", () => syncReviewStars(reviewRating));
+
+  $("#reviewForm")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitReview($("#reviewSubmit"));
+  });
+
+  /* Ошибки полей отзыва снимаем при вводе */
+  REVIEW_FIELDS.forEach(({ input, error }) => {
+    $(`#${input}`)?.addEventListener("input", () => {
+      const field = $(`#${input}`)?.closest(".field");
+      if (field?.classList.contains("is-invalid")) setReviewFieldError(input, error, "");
+    });
+  });
+
+  /* --- Чат поддержки --- */
+  $("#chatOpen")?.addEventListener("click", () => {
+    const panel = $("#chatPanel");
+    setChatOpen(Boolean(panel && panel.hidden));
+  });
+
+  $("#chatClose")?.addEventListener("click", () => setChatOpen(false));
+
+  $("#chatForm")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitChatQuestion($("#chatSubmit"));
+  });
+
+  /* Чипсы: подставляют готовый вопрос в поле одним кликом */
+  $$("#chatChips .chat-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const input = $("#chatMessage");
+      if (!input) return;
+
+      const phrase = chip.dataset.chatChip || "";
+      /* Дописываем к уже введённому тексту, не затирая его */
+      const current = input.value.trim();
+      input.value = current ? `${current}. ${phrase}` : phrase;
+
+      setChatFieldError("chatMessage", "chatMessageError", "");
+      input.focus({ preventScroll: true });
+      syncChatChipsState();
+    });
+  });
+
+  /* Ошибки полей чата снимаем при вводе */
+  $("#chatContact")?.addEventListener("input", () => {
+    if ($("#chatContact")?.closest(".field")?.classList.contains("is-invalid")) {
+      setChatFieldError("chatContact", "chatContactError", "");
+    }
+  });
+
+  $("#chatMessage")?.addEventListener("input", () => {
+    if ($("#chatMessage")?.closest(".field")?.classList.contains("is-invalid")) {
+      setChatFieldError("chatMessage", "chatMessageError", "");
+    }
+    syncChatChipsState();
+  });
+
+  /* Закрытие чата по Esc — только когда он открыт */
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const panel = $("#chatPanel");
+    if (panel && !panel.hidden) {
+      /* Не мешаем другим слоям: если открыт модал/корзина, они закроются сами */
+      const otherLayerOpen =
+        !$("#productModal")?.hidden ||
+        !$("#legalModal")?.hidden ||
+        !$("#trackModal")?.hidden ||
+        !$("#cartDrawer")?.hidden;
+      if (!otherLayerOpen) {
+        event.stopPropagation();
+        setChatOpen(false);
+      }
+    }
+  }, true);
 
   /* --- Синхронизация корзины между вкладками --- */
   window.addEventListener("storage", (event) => {

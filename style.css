@@ -1171,6 +1171,127 @@ legend {
 }
 
 /* ---------------------------- ПОДДЕРЖКА --------------------------------- */
+/* ------------------------------ ОТЗЫВЫ ---------------------------------- */
+.reviews__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 20px;
+}
+
+.reviews__score {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.reviews__rating {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.reviews__stars {
+  color: #fbbf24;
+  font-size: var(--fs-base);
+  letter-spacing: 0.12em;
+}
+
+.reviews__count {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
+
+.reviews-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.review-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.38s ease,
+    box-shadow 0.38s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .review-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--color-border-hover);
+    box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.9);
+  }
+}
+
+.review-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.review-card__author {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.review-card__city {
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
+
+.review-card__stars {
+  color: #fbbf24;
+  font-size: var(--fs-sm);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+/* Зелёная плашка «Покупка подтверждена» */
+.review-card__verified {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid rgba(74, 222, 128, 0.32);
+  border-radius: var(--radius-pill);
+  background: rgba(74, 222, 128, 0.1);
+  color: #4ade80;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.review-card__product {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.02em;
+}
+
+.review-card__text {
+  color: var(--color-muted);
+  font-size: var(--fs-base);
+  line-height: 1.6;
+}
+
+.review-card__date {
+  margin-top: auto;
+  padding-top: 4px;
+  color: #6b7280;
+  font-size: var(--fs-xs);
+}
+
 .support {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2569,6 +2690,140 @@ legend {
   border-color: currentColor;
 }
 
+/* ======================== ОСТАВИТЬ ОТЗЫВ (МОДАЛКА) ======================= */
+.modal__dialog--review {
+  display: flex;
+  flex-direction: column;
+  grid-template-columns: none;
+  grid-template-rows: none;
+  width: min(560px, 100%);
+  max-height: min(90vh, 780px);
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+.review__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.review__title {
+  margin-bottom: 6px;
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.review__lead {
+  max-width: 380px;
+  padding-right: 8px;
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+
+.review__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px 24px;
+}
+
+/* Две колонки для имени и города, на мобильном — одна */
+.review__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+/* --------------------- Интерактивные звёзды ------------------------------ */
+.review__rating {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rating-stars {
+  display: flex;
+  gap: 4px;
+}
+
+.rating-star {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 28px;
+  line-height: 1;
+  color: #3a3a44;
+  cursor: pointer;
+  transition:
+    color 0.2s var(--ease-out-premium),
+    transform 0.16s var(--ease-out-premium);
+}
+
+.rating-star:hover {
+  transform: scale(1.12);
+}
+
+.rating-star.is-active {
+  color: #fbbf24;
+}
+
+.rating-star:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* ------------------------- Экран благодарности --------------------------- */
+.review__done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 40px 24px 28px;
+  text-align: center;
+}
+
+.review__done-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+}
+
+.review__done-icon .icon {
+  width: 26px;
+  height: 26px;
+}
+
+.review__done h3 {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.review__done p {
+  max-width: 360px;
+  color: var(--color-muted);
+  font-size: var(--fs-base);
+}
+
+.review__done .btn {
+  margin-top: 8px;
+}
+
 .modal__actions {
   display: flex;
   flex-wrap: wrap;
@@ -2586,8 +2841,9 @@ legend {
 .toasts {
   position: fixed;
   right: 20px;
-  bottom: 20px;
-  z-index: 160;
+  /* Поднимаем выше виджета чата, чтобы уведомления не прятались под ним */
+  bottom: 96px;
+  z-index: 960;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2691,10 +2947,348 @@ legend {
   animation: counter-pulse 0.42s var(--ease-spring);
 }
 
+/* ============================================================================
+   ВИДЖЕТ ЧАТА ПОДДЕРЖКИ
+   ----------------------------------------------------------------------------
+   Кнопка закреплена в правом нижнем углу, окно раскрывается над ней.
+   Тёмный минимализм: фон #18181c, тонкая рамка #2e2e36, зелёный индикатор.
+   ========================================================================== */
+.chat {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  /* Контейнер не должен перехватывать клики вне кнопки и окна */
+  pointer-events: none;
+}
+
+/* ------------------------------ Кнопка вызова ---------------------------- */
+.chat__launcher {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid #2e2e36;
+  border-radius: 50%;
+  background: #18181c;
+  color: var(--color-text);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+  cursor: pointer;
+  transition:
+    transform 0.28s var(--ease-out-premium),
+    background 0.28s var(--ease-out-premium),
+    border-color 0.28s var(--ease-out-premium),
+    box-shadow 0.28s var(--ease-out-premium);
+}
+
+.chat__launcher:hover {
+  transform: translateY(-3px);
+  background: #202027;
+  border-color: #3d3d47;
+  box-shadow: 0 18px 34px rgba(0, 0, 0, 0.6), 0 0 20px rgba(74, 222, 128, 0.16);
+}
+
+.chat__launcher:active {
+  transform: translateY(-1px) scale(0.96);
+}
+
+.chat__launcher-icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* Индикатор «Онлайн» на кнопке */
+.chat__launcher-dot {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #4ade80;
+  border: 2px solid #18181c;
+  box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55);
+  animation: chat-online 2.4s ease-out infinite;
+}
+
+@keyframes chat-online {
+  0% {
+    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(74, 222, 128, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0);
+  }
+}
+
+/* ---------------------------- Окно чата --------------------------------- */
+.chat__panel {
+  display: flex;
+  flex-direction: column;
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(560px, calc(100vh - 120px));
+  overflow: hidden;
+  border: 1px solid #2e2e36;
+  border-radius: var(--radius-lg);
+  background: #141417;
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.7);
+  pointer-events: auto;
+  /* Появление: мягкий подъём и масштаб */
+  transform-origin: bottom right;
+  animation: chat-panel-in 0.28s var(--ease-out-premium) both;
+}
+
+@keyframes chat-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.chat__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 14px 12px 16px;
+  border-bottom: 1px solid #242429;
+  background: #18181c;
+}
+
+.chat__title {
+  font-size: var(--fs-base);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.chat__status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
+
+.chat__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.7);
+}
+
+.chat__close {
+  width: 32px;
+  height: 32px;
+  color: var(--color-muted);
+}
+
+.chat__close:hover {
+  color: var(--color-text);
+}
+
+/* Лента сообщений */
+.chat__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: #141417;
+}
+
+.chat-msg {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  animation: chat-msg-in 0.3s var(--ease-out-premium) both;
+}
+
+@keyframes chat-msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.chat-msg__avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-size: 0.6875rem;
+  font-weight: 800;
+}
+
+.chat-msg__bubble {
+  max-width: 85%;
+  padding: 10px 12px;
+  border: 1px solid #242429;
+  border-radius: 14px 14px 14px 4px;
+  background: #1b1b20;
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Сообщение клиента — справа, выровнено по правому краю */
+.chat-msg--client {
+  justify-content: flex-end;
+}
+
+.chat-msg--client .chat-msg__bubble {
+  border-color: transparent;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+}
+
+/* Автоответ менеджера после отправки */
+.chat-msg--reply .chat-msg__bubble {
+  border-color: rgba(74, 222, 128, 0.35);
+}
+
+.chat-msg__actions {
+  margin-top: 10px;
+}
+
+.chat-msg__actions .btn {
+  width: 100%;
+  min-height: 38px;
+  font-size: var(--fs-sm);
+}
+
+/* Ошибка отправки — не выводим красную плашку, а пишем в ленте */
+.chat-msg--error .chat-msg__bubble {
+  border-color: rgba(248, 113, 113, 0.35);
+  background: rgba(248, 113, 113, 0.08);
+  color: var(--color-danger);
+}
+
+/* Форма */
+.chat__form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px 16px;
+  border-top: 1px solid #242429;
+  background: #18181c;
+  /* Форма не должна растягиваться: лента сообщений скроллится, а форма нет */
+  flex: none;
+}
+
+.chat__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chat-chip {
+  padding: 6px 11px;
+  border: 1px solid #2e2e36;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  transition:
+    background 0.24s var(--ease-out-premium),
+    color 0.24s var(--ease-out-premium),
+    border-color 0.24s var(--ease-out-premium),
+    transform 0.16s var(--ease-out-premium);
+}
+
+.chat-chip:hover {
+  background: var(--color-surface-hover);
+  border-color: #3d3d47;
+  color: var(--color-text);
+}
+
+.chat-chip:active {
+  transform: scale(0.97);
+}
+
+.chat__field {
+  gap: 4px;
+}
+
+.chat__field .field__input {
+  background: #0f0f12;
+  border-color: #2e2e36;
+}
+
+.chat__field .field__input:focus {
+  border-color: #45454f;
+}
+
+.chat__field .field__input--area {
+  min-height: 62px;
+  max-height: 120px;
+  resize: vertical;
+}
+
+.chat__form .btn {
+  min-height: 42px;
+}
+
+/* На телефоне окно занимает почти всю ширину */
+@media (max-width: 480px) {
+  .chat {
+    right: 16px;
+    bottom: 16px;
+  }
+
+  .chat__panel {
+    width: calc(100vw - 32px);
+    max-height: min(70vh, 520px);
+  }
+
+  .chat__launcher {
+    width: 52px;
+    height: 52px;
+  }
+}
+
+/* «Наверх» на мобильных скрыт, поэтому возвращаем под виджет чата */
+@media (max-width: 640px) {
+  .to-top {
+    right: 20px;
+  }
+}
+
 /* ---------------------------- НАВЕРХ ------------------------------------ */
 .to-top {
   position: fixed;
-  right: 20px;
+  /* Сдвигаем влево, чтобы не прятаться под виджетом чата */
+  right: 92px;
   bottom: 20px;
   z-index: 50;
   display: flex;
@@ -2882,6 +3476,11 @@ legend {
     grid-template-columns: 1fr 1fr;
   }
 
+  /* Отзывы: на планшете — две в ряд */
+  .reviews-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .support__card:first-child {
     grid-column: 1 / -1;
   }
@@ -2931,6 +3530,42 @@ legend {
   :root {
     --gutter: 16px;
     --header-h: 60px;
+  }
+
+  /* Отзывы на телефоне — по одной в ряд, сводка в одну колонку */
+  .reviews-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .reviews__summary {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .reviews__summary .btn {
+    width: 100%;
+  }
+
+  /* Форма отзыва: одна колонка, компактные отступы */
+  .review__head {
+    padding: 16px 16px 12px;
+  }
+
+  .review__title {
+    font-size: var(--fs-lg);
+  }
+
+  .review__body {
+    padding: 16px;
+    gap: 14px;
+  }
+
+  .review__row {
+    grid-template-columns: 1fr;
+    gap: 14px;
   }
 
   .hero__inner {
