@@ -24,6 +24,10 @@ import {
   normalizePromoCode,
   getDeliveryPrice,
   getDeliveryOption,
+  LEGAL_INFO,
+  LEGAL_DOCUMENTS,
+  getLegalDocument,
+  fillLegalTemplate,
 } from "./products.js";
 
 /* ============================================================================
@@ -1202,6 +1206,107 @@ function closeProductModal() {
 }
 
 /* ============================================================================
+   ЮРИДИЧЕСКИЕ ДОКУМЕНТЫ (МОДАЛЬНОЕ ОКНО)
+   ========================================================================== */
+
+/** Реквизиты выводятся в подвал из LEGAL_INFO. */
+function renderFooterRequisites() {
+  const node = $("#footerRequisites");
+  if (!node) return;
+
+  const rows = [
+    ["Продавец", LEGAL_INFO.sellerName],
+    ["ИНН", LEGAL_INFO.inn],
+    ["ОГРНИП", LEGAL_INFO.ogrnip],
+    ["Адрес", LEGAL_INFO.address],
+    ["Email", LEGAL_INFO.email],
+    ["Telegram", LEGAL_INFO.telegram],
+  ];
+
+  node.replaceChildren();
+  rows.forEach(([label, value], index) => {
+    if (index > 0) node.append(document.createTextNode(" · "));
+    node.append(el("b", { text: `${label}:` }), document.createTextNode(` ${value}`));
+  });
+}
+
+/** Строит DOM-содержимое документа с подставленными реквизитами. */
+function buildLegalContent(doc) {
+  return doc.sections.map((section) => {
+    const wrap = el("section", { class: "doc__section" });
+    wrap.append(el("h3", { text: fillLegalTemplate(section.heading) }));
+
+    (section.paragraphs || []).forEach((text) => {
+      wrap.append(el("p", { text: fillLegalTemplate(text) }));
+    });
+
+    if (Array.isArray(section.list) && section.list.length) {
+      const list = el("ul");
+      section.list.forEach((text) => list.append(el("li", { text: fillLegalTemplate(text) })));
+      wrap.append(list);
+    }
+
+    return wrap;
+  });
+}
+
+/** Открывает модальное окно с юридическим документом. */
+function openLegalModal(docId) {
+  const doc = getLegalDocument(docId);
+  const modal = $("#legalModal");
+  if (!doc || !modal) return;
+
+  const titleNode = $("#legalTitle");
+  const updatedNode = $("#legalUpdated");
+  const introNode = $("#legalIntro");
+  const contentNode = $("#legalContent");
+  const footNode = $("#legalFootNote");
+
+  if (titleNode) titleNode.textContent = doc.title;
+  if (updatedNode) updatedNode.textContent = `Редакция от ${doc.updated}`;
+  if (introNode) introNode.textContent = fillLegalTemplate(doc.intro);
+  if (contentNode) contentNode.replaceChildren(...buildLegalContent(doc));
+  if (footNode) {
+    footNode.textContent = `${LEGAL_INFO.sellerName} · ИНН ${LEGAL_INFO.inn} · ОГРНИП ${LEGAL_INFO.ogrnip}`;
+  }
+
+  state.lastFocused = document.activeElement;
+  modal.hidden = false;
+  document.body.classList.add("is-locked");
+
+  /* Документ всегда открывается с начала текста */
+  const body = $("#legalBody");
+  if (body) body.scrollTop = 0;
+
+  requestAnimationFrame(() => {
+    modal.classList.add("is-open");
+    modal.querySelector("[data-close-legal].icon-btn")?.focus({ preventScroll: true });
+  });
+}
+
+/** Закрывает модальное окно документа. */
+function closeLegalModal() {
+  const modal = $("#legalModal");
+  if (!modal || modal.hidden) return;
+
+  modal.classList.remove("is-open");
+
+  window.setTimeout(() => {
+    modal.hidden = true;
+    if (
+      !$("#productModal")?.classList.contains("is-open") &&
+      !$("#cartDrawer")?.classList.contains("is-open") &&
+      !$("#mobileMenu")?.classList.contains("is-open")
+    ) {
+      document.body.classList.remove("is-locked");
+    }
+    if (state.lastFocused instanceof HTMLElement) {
+      state.lastFocused.focus({ preventScroll: true });
+    }
+  }, 200);
+}
+
+/* ============================================================================
    КОРЗИНА — ОТКРЫТИЕ / ЗАКРЫТИЕ ПАНЕЛИ
    ========================================================================== */
 function openCart() {
@@ -1359,6 +1464,12 @@ function trapFocus(container, event) {
 
 /** Закрывает верхний открытый слой по Esc. */
 function closeTopLayer() {
+  const legal = $("#legalModal");
+  if (legal && !legal.hidden) {
+    closeLegalModal();
+    return true;
+  }
+
   const modal = $("#productModal");
   if (modal && !modal.hidden) {
     closeProductModal();
@@ -1531,6 +1642,9 @@ function init() {
   /* --- Подвал: год --- */
   const year = $("#footerYear");
   if (year) year.textContent = String(new Date().getFullYear());
+
+  /* --- Подвал: реквизиты продавца из LEGAL_INFO --- */
+  renderFooterRequisites();
 
   /* --- Telegram-ссылки --- */
   initTelegramLinks();
@@ -1796,6 +1910,12 @@ function init() {
     }
 
     if (event.key === "Tab") {
+      const legal = $("#legalModal");
+      if (legal && !legal.hidden) {
+        trapFocus(legal.querySelector(".modal__dialog--doc"), event);
+        return;
+      }
+
       const modal = $("#productModal");
       if (modal && !modal.hidden) {
         trapFocus(modal.querySelector(".modal__dialog"), event);
@@ -1830,12 +1950,16 @@ function init() {
     });
   }
 
-  /* --- Документы в подвале (заглушки с уведомлением) --- */
+  /* --- Юридические документы в подвале открываются в модальном окне --- */
   $$("[data-doc]").forEach((node) => {
     node.addEventListener("click", (event) => {
       event.preventDefault();
-      showToast("Раздел откроется после запуска сайта в продакшене");
+      openLegalModal(node.dataset.doc);
     });
+  });
+
+  $$("[data-close-legal]").forEach((node) => {
+    node.addEventListener("click", closeLegalModal);
   });
 
   /* --- Синхронизация корзины между вкладками --- */
@@ -1870,6 +1994,15 @@ function init() {
 
     sections.forEach((section) => observer.observe(section));
   }
+
+  /* --- Прямые ссылки на документы: site.ru/#offer открывает оферту --- */
+  const openDocFromHash = () => {
+    const docId = window.location.hash.replace("#", "");
+    if (docId && getLegalDocument(docId)) openLegalModal(docId);
+  };
+
+  openDocFromHash();
+  window.addEventListener("hashchange", openDocFromHash);
 }
 
 /* Запускаем после разбора DOM: модуль подключён в <head> с defer-семантикой,

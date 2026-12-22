@@ -344,9 +344,9 @@
 
       <nav class="footer__col" aria-label="Документы">
         <h3>Документы</h3>
-        <a href="#" data-doc="return">Условия возврата</a>
-        <a href="#" data-doc="offer">Публичная оферта</a>
-        <a href="#" data-doc="privacy">Политика конфиденциальности</a>
+        <a href="#" data-doc="return" aria-haspopup="dialog">Условия возврата</a>
+        <a href="#" data-doc="offer" aria-haspopup="dialog">Публичная оферта</a>
+        <a href="#" data-doc="privacy" aria-haspopup="dialog">Политика конфиденциальности</a>
       </nav>
 
       <div class="footer__col">
@@ -359,6 +359,15 @@
           Написать в Telegram
         </a>
       </div>
+    </div>
+
+    <!-- Реквизиты продавца: подставляются из LEGAL_INFO -->
+    <div class="container footer__legal">
+      <p class="footer__requisites" id="footerRequisites"></p>
+      <p class="footer__disclaimer">
+        Информация на сайте не является публичной офертой в части очевидных опечаток.
+        Изображения товаров могут отличаться от реального внешнего вида.
+      </p>
     </div>
   </footer>
 
@@ -583,6 +592,32 @@
           </a>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ================= ЮРИДИЧЕСКИЙ ДОКУМЕНТ (МОДАЛЬНОЕ ОКНО) ================= -->
+  <div class="modal modal--doc" id="legalModal" hidden>
+    <div class="modal__backdrop" data-close-legal></div>
+    <div class="modal__dialog modal__dialog--doc" role="dialog" aria-modal="true" aria-labelledby="legalTitle">
+      <header class="doc__head">
+        <div>
+          <p class="doc__eyebrow" id="legalUpdated"></p>
+          <h2 class="doc__title" id="legalTitle"></h2>
+        </div>
+        <button class="icon-btn" type="button" data-close-legal aria-label="Закрыть документ">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </header>
+
+      <div class="doc__body" id="legalBody">
+        <p class="doc__intro" id="legalIntro"></p>
+        <div class="doc__content" id="legalContent"></div>
+      </div>
+
+      <footer class="doc__foot">
+        <p class="doc__foot-note" id="legalFootNote"></p>
+        <button class="btn btn--ghost" type="button" data-close-legal>Понятно</button>
+      </footer>
     </div>
   </div>
 
