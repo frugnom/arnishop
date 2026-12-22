@@ -405,6 +405,9 @@ function renderCatalog() {
 
   grid.replaceChildren(...products.map(createCard));
 
+  /* Каскадное появление карточек: работает и при смене фильтра/поиска */
+  revealGridItems(grid);
+
   if (empty) empty.hidden = products.length > 0;
 
   if (count) {
@@ -420,6 +423,7 @@ function renderNewArrivals() {
 
   const items = CATALOG.filter((product) => product.badge === "new");
   grid.replaceChildren(...items.map(createCard));
+  revealGridItems(grid);
 }
 
 /** Создаёт табы категорий. */
@@ -590,8 +594,14 @@ function renderCart() {
   /* Счётчик в шапке */
   const counter = $("#cartCount");
   if (counter) {
+    const previousCount = counter.dataset.count || "0";
     counter.textContent = String(totals.itemsCount);
     counter.hidden = totals.itemsCount === 0;
+    counter.dataset.count = String(totals.itemsCount);
+
+    /* Пульсируем только когда товаров стало больше (добавление),
+       а не при удалении или простой перерисовке. */
+    if (totals.itemsCount > Number(previousCount)) pulseCartCount();
   }
 
   /* Подзаголовок */
@@ -1306,6 +1316,7 @@ function showOrderSuccess(order, delivery) {
   if (counter) {
     counter.textContent = "0";
     counter.hidden = true;
+    counter.dataset.count = "0";
   }
 
   const body = $("#cartBody");
@@ -1927,6 +1938,154 @@ function handleGridClick(event) {
 }
 
 /* ============================================================================
+   АНИМАЦИИ И МИКРОИНТЕРАКТИВ
+   ========================================================================== */
+
+/* Единый наблюдатель для появления элементов при прокрутке. */
+let revealObserver = null;
+
+/* Пользователь попросил уменьшить анимацию — уважаем настройку системы. */
+const prefersReducedMotion =
+  typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * Инициализирует наблюдатель появления.
+ * Если браузер не поддерживает IntersectionObserver или включено
+ * prefers-reduced-motion — элементы просто остаются видимыми.
+ */
+function initReveal() {
+  if (prefersReducedMotion || !("IntersectionObserver" in window)) return;
+
+  revealObserver = new IntersectionObserver(
+    (entries, observer) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+
+        const node = entry.target;
+        node.classList.add("is-revealed");
+
+        /* Перестаём наблюдать сразу после появления — экономит ресурсы */
+        observer.unobserve(node);
+
+        /* Снимаем will-change, когда анимация закончилась */
+        const delay = Number(node.dataset.revealDelay || 0);
+        window.setTimeout(() => node.classList.add("is-reveal-done"), 600 + delay);
+      });
+    },
+    {
+      /* Начинаем чуть раньше, чтобы элемент не «подпрыгивал» на глазах */
+      rootMargin: "0px 0px -8% 0px",
+      threshold: 0.08,
+    }
+  );
+}
+
+/**
+ * Готовит элемент к появлению. Каскадная задержка задаётся через
+ * CSS-переменную, поэтому её не нужно повторно ставить при перерисовке.
+ *
+ * @param {Element} node
+ * @param {number} index — позиция в ряду (для stagger-эффекта)
+ * @param {number} stepMs — шаг задержки между соседними элементами
+ */
+function prepareReveal(node, index = 0, stepMs = 60) {
+  if (!node || !revealObserver) return;
+
+  /* Не трогаем элементы, которые уже показаны или стоят вне экрана выше —
+     наблюдатель всё равно сработает при прокрутке. */
+  const delay = index * stepMs;
+  node.style.setProperty("--reveal-delay", `${delay}ms`);
+  node.dataset.revealDelay = String(delay);
+  node.classList.add("reveal-init");
+  revealObserver.observe(node);
+}
+
+/**
+ * Анимирует появление карточек в сетке с каскадом по колонкам.
+ * Вызывается после каждой перерисовки сетки (фильтры, поиск).
+ */
+function revealGridItems(grid) {
+  if (!grid || !revealObserver) return;
+
+  const columns = getGridColumns(grid);
+
+  Array.from(grid.children).forEach((node, index) => {
+    /* Задержка внутри ряда, а не по всей длине списка —
+       иначе нижние ряды «тормозят» слишком сильно. */
+    const delayIndex = index % Math.max(1, columns);
+    prepareReveal(node, delayIndex, 70);
+  });
+}
+
+/** Сколько колонок сейчас у сетки (читаем из вычисленного стиля). */
+function getGridColumns(grid) {
+  const template = window.getComputedStyle(grid).gridTemplateColumns;
+  if (!template || template === "none") return 1;
+  return template.trim().split(/\s+/).length;
+}
+
+/**
+ * Готовит к появлению статические секции страницы:
+ * преимущества/доставка/поддержка, ленту преимуществ и подвал.
+ */
+function initSectionReveal() {
+  if (!revealObserver) return;
+
+  /* Ряды однотипных карточек — с каскадом внутри ряда */
+  [".info__grid", ".support", ".strip__inner"].forEach((selector) => {
+    $$(selector).forEach((group) => {
+      Array.from(group.children).forEach((node, index) => prepareReveal(node, index, 70));
+    });
+  });
+
+  /* Заголовки секций — по одному, без каскада */
+  $$(".section__head").forEach((node) => prepareReveal(node, 0, 0));
+
+  /* Подвал целиком */
+  const footerInner = $(".footer__inner");
+  if (footerInner) prepareReveal(footerInner, 0, 0);
+}
+
+/** Добавляет класс изменения шапки при прокрутке. */
+function initHeaderScroll() {
+  const header = $("#header");
+  if (!header) return;
+
+  let ticking = false;
+
+  const update = () => {
+    const scrolled = window.scrollY > 8;
+    header.classList.toggle("is-scrolled", scrolled);
+    ticking = false;
+  };
+
+  /* rAF-троттлинг: не больше одной проверки на кадр */
+  const onScroll = () => {
+    if (ticking) return;
+    ticking = true;
+    window.requestAnimationFrame(update);
+  };
+
+  window.addEventListener("scroll", onScroll, { passive: true });
+  update();
+}
+
+/**
+ * Короткая «пульсация» счётчика товаров в шапке.
+ * Снимаем и заново ставим класс, чтобы анимация проигрывалась
+ * даже при быстрых повторных добавлениях.
+ */
+function pulseCartCount() {
+  const counter = $("#cartCount");
+  if (!counter || prefersReducedMotion) return;
+
+  counter.classList.remove("is-pulsing");
+  /* Чтение offsetWidth заставляет браузер перезапустить анимацию */
+  void counter.offsetWidth;
+  counter.classList.add("is-pulsing");
+}
+
+/* ============================================================================
    ИНИЦИАЛИЗАЦИЯ
    ========================================================================== */
 function init() {
@@ -1940,11 +2099,17 @@ function init() {
   /* --- Telegram-ссылки --- */
   initTelegramLinks();
 
+  /* --- Анимации: наблюдатель появления и состояние шапки --- */
+  initReveal();
+  initHeaderScroll();
+
   /* --- Первичная отрисовка --- */
   loadCart();
   renderTabs();
   renderCatalog();
   renderNewArrivals();
+  /* Статические секции готовим к появлению после первой отрисовки */
+  initSectionReveal();
   renderDeliveryOptions();
   loadPreferences();
   /* После восстановления способа доставки приводим блок адреса в нужное состояние */

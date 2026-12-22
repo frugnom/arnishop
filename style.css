@@ -59,6 +59,20 @@
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 18px 40px rgba(0, 0, 0, 0.45);
   --shadow-lg: 0 32px 80px rgba(0, 0, 0, 0.6);
+
+  /* --- Анимации и микроинтерактив --- */
+  /* Кривая с мягким торможением — «дорогое» движение дроп-магазинов */
+  --ease-out-premium: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Рамка карточки при наведении */
+  --color-border-hover: #32323a;
+
+  /* Свечение акцентных кнопок */
+  --glow-primary: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 28px rgba(255, 255, 255, 0.16);
+  --glow-tg: 0 0 0 1px rgba(42, 171, 238, 0.35), 0 8px 28px rgba(42, 171, 238, 0.32);
+
+  --reveal-distance: 24px;
 }
 
 /* ------------------------------ СБРОС ------------------------------------ */
@@ -256,11 +270,18 @@ legend {
   line-height: 1;
   text-align: center;
   white-space: nowrap;
-  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast), transform var(--t-fast), opacity var(--t-fast);
+  transition:
+    background 0.28s var(--ease-out-premium),
+    color 0.28s var(--ease-out-premium),
+    border-color 0.28s var(--ease-out-premium),
+    box-shadow 0.28s var(--ease-out-premium),
+    transform 0.16s var(--ease-out-premium),
+    opacity var(--t-fast);
 }
 
+/* Отклик при нажатии — лёгкое «вдавливание» кнопки */
 .btn:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: scale(0.97);
 }
 
 .btn:disabled {
@@ -276,6 +297,7 @@ legend {
 
 .btn--primary:hover:not(:disabled) {
   background: var(--color-primary-hover);
+  box-shadow: var(--glow-primary);
 }
 
 /* Кнопка Telegram */
@@ -286,6 +308,7 @@ legend {
 
 .btn--tg:hover:not(:disabled) {
   background: var(--color-tg-hover);
+  box-shadow: var(--glow-tg);
 }
 
 /* Второстепенная кнопка с рамкой */
@@ -345,6 +368,22 @@ legend {
   border-bottom: 1px solid var(--color-border);
   backdrop-filter: saturate(160%) blur(14px);
   -webkit-backdrop-filter: saturate(160%) blur(14px);
+  /* Плавное усиление размытия и границы при прокрутке */
+  transition:
+    background 0.35s var(--ease-out-premium),
+    border-color 0.35s var(--ease-out-premium),
+    backdrop-filter 0.35s var(--ease-out-premium),
+    -webkit-backdrop-filter 0.35s var(--ease-out-premium),
+    box-shadow 0.35s var(--ease-out-premium);
+}
+
+/* Состояние после прокрутки: сильнее размытие, заметнее граница */
+.header.is-scrolled {
+  background: rgba(9, 9, 11, 0.72);
+  border-bottom-color: rgba(50, 50, 58, 0.9);
+  backdrop-filter: saturate(180%) blur(12px);
+  -webkit-backdrop-filter: saturate(180%) blur(12px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
 }
 
 .header__inner {
@@ -751,12 +790,22 @@ legend {
   font-size: var(--fs-base);
   font-weight: 500;
   white-space: nowrap;
-  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+  transition:
+    background 0.28s var(--ease-out-premium),
+    color 0.28s var(--ease-out-premium),
+    border-color 0.28s var(--ease-out-premium),
+    box-shadow 0.28s var(--ease-out-premium),
+    transform 0.16s var(--ease-out-premium);
 }
 
 .tab:hover {
   background: var(--color-surface);
   color: var(--color-text);
+  border-color: var(--color-border-hover);
+}
+
+.tab:active {
+  transform: scale(0.97);
 }
 
 .tab.is-active {
@@ -764,6 +813,11 @@ legend {
   border-color: var(--color-primary);
   color: var(--color-primary-text);
   font-weight: 600;
+}
+
+.tab.is-active:hover {
+  background: var(--color-primary-hover);
+  box-shadow: var(--glow-primary);
 }
 
 /* --------------------------- СЕТКА ТОВАРОВ ------------------------------- */
@@ -810,13 +864,22 @@ legend {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
-  transition: border-color var(--t), transform var(--t), box-shadow var(--t);
+  /* Премиальная кривая: быстро стартует и мягко тормозит в конце */
+  transition:
+    border-color 0.4s var(--ease-out-premium),
+    transform 0.4s var(--ease-out-premium),
+    box-shadow 0.4s var(--ease-out-premium);
+  will-change: transform;
 }
 
 .card:hover {
-  border-color: var(--color-surface-hover);
-  transform: translateY(-2px);
+  border-color: var(--color-border-hover);
+  transform: translateY(-4px);
   box-shadow: var(--shadow-md);
+}
+
+.card:focus-within {
+  border-color: var(--color-border-hover);
 }
 
 .card__media {
@@ -834,11 +897,12 @@ legend {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  transition: transform var(--t);
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
 .card:hover .card__media img {
-  transform: scale(1.035);
+  transform: scale(1.04);
 }
 
 /* Бейдж «Хит» / «Новинка» */
@@ -934,13 +998,21 @@ legend {
   font-size: var(--fs-xs);
   font-weight: 500;
   line-height: 1.5;
-  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+  transition:
+    background 0.24s var(--ease-out-premium),
+    color 0.24s var(--ease-out-premium),
+    border-color 0.24s var(--ease-out-premium),
+    transform 0.16s var(--ease-out-premium);
 }
 
 .pill:hover {
-  border-color: var(--color-surface-hover);
+  border-color: var(--color-border-hover);
   background: var(--color-surface-hover);
   color: var(--color-text);
+}
+
+.pill:active {
+  transform: scale(0.97);
 }
 
 .pill.is-active {
@@ -1240,7 +1312,13 @@ legend {
   inset: 0;
   background: var(--color-overlay);
   opacity: 0;
-  transition: opacity var(--t);
+  /* Размытие фона включается вместе с затемнением */
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
+  transition:
+    opacity 0.35s var(--ease-out-premium),
+    backdrop-filter 0.35s var(--ease-out-premium),
+    -webkit-backdrop-filter 0.35s var(--ease-out-premium);
 }
 
 .drawer__panel {
@@ -1255,11 +1333,14 @@ legend {
   border-left: 1px solid var(--color-border);
   box-shadow: var(--shadow-lg);
   transform: translateX(100%);
-  transition: transform var(--t);
+  transition: transform 0.42s var(--ease-out-premium);
+  will-change: transform;
 }
 
 .drawer.is-open .drawer__backdrop {
   opacity: 1;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 .drawer.is-open .drawer__panel {
@@ -1918,7 +1999,12 @@ legend {
   inset: 0;
   background: var(--color-overlay);
   opacity: 0;
-  transition: opacity var(--t);
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
+  transition:
+    opacity 0.3s var(--ease-out-premium),
+    backdrop-filter 0.3s var(--ease-out-premium),
+    -webkit-backdrop-filter 0.3s var(--ease-out-premium);
 }
 
 .modal__dialog {
@@ -1937,17 +2023,23 @@ legend {
   background: var(--color-surface);
   box-shadow: var(--shadow-lg);
   opacity: 0;
-  transform: translateY(12px) scale(0.985);
-  transition: opacity var(--t), transform var(--t);
+  /* Появление: мягкий масштаб 0.96 → 1 с лёгким подъёмом */
+  transform: translateY(10px) scale(0.96);
+  transition:
+    opacity 0.32s var(--ease-out-premium),
+    transform 0.32s var(--ease-out-premium);
+  will-change: opacity, transform;
 }
 
 .modal.is-open .modal__backdrop {
   opacity: 1;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 .modal.is-open .modal__dialog {
   opacity: 1;
-  transform: none;
+  transform: translateY(0) scale(1);
 }
 
 .modal__close {
@@ -2310,6 +2402,54 @@ legend {
   }
 }
 
+/* ============================================================================
+   SCROLL REVEAL — плавное появление при прокрутке
+   ----------------------------------------------------------------------------
+   Класс .reveal-init ставит только JS (после подключения наблюдателя).
+   Поэтому если JS не загрузился или браузер не умеет IntersectionObserver,
+   элементы остаются видимыми — контент никогда не «пропадает».
+   ========================================================================== */
+.reveal-init {
+  opacity: 0;
+  transform: translateY(var(--reveal-distance));
+  transition:
+    opacity 0.6s var(--ease-out-premium),
+    transform 0.6s var(--ease-out-premium);
+  transition-delay: var(--reveal-delay, 0ms);
+  /* Подсказываем браузеру оптимизировать анимацию заранее */
+  will-change: opacity, transform;
+}
+
+.reveal-init.is-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* После появления снимаем will-change, чтобы не держать лишние слои */
+.reveal-init.is-reveal-done {
+  will-change: auto;
+}
+
+/* Счётчик корзины в шапке — «пульсация» при добавлении товара */
+@keyframes counter-pulse {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.35);
+  }
+  60% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.cart-btn__count.is-pulsing {
+  animation: counter-pulse 0.42s var(--ease-spring);
+}
+
 /* ---------------------------- НАВЕРХ ------------------------------------ */
 .to-top {
   position: fixed;
@@ -2352,6 +2492,74 @@ legend {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+  }
+
+  /* Элементы reveal-анимации должны быть сразу видимы */
+  .reveal-init {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  /* Никаких сдвигов карточек и зума картинок */
+  .card:hover {
+    transform: none;
+  }
+
+  .card:hover .card__media img {
+    transform: none;
+  }
+}
+
+/* ============================================================================
+   ПРОИЗВОДИТЕЛЬНОСТЬ НА МОБИЛЬНЫХ
+   ----------------------------------------------------------------------------
+   На тач-устройствах hover-эффекты не нужны: они либо «залипают»
+   после тапа, либо лишний раз вызывают перерисовку слоёв.
+   ========================================================================== */
+@media (hover: none) {
+  /* Карточки не «прыгают» под пальцем */
+  .card:hover {
+    transform: none;
+    border-color: var(--color-border);
+    box-shadow: none;
+  }
+
+  .card:hover .card__media img {
+    transform: none;
+  }
+
+  /* Свечение кнопок отключаем — на тач-экране оно остаётся после тапа */
+  .btn:hover:not(:disabled) {
+    box-shadow: none;
+  }
+
+  /* Меньше слоёв и работы композитора на слабых устройствах */
+  .card,
+  .card__media img,
+  .modal__dialog,
+  .drawer__panel {
+    will-change: auto;
+  }
+}
+
+/* На маленьких экранах размытие фона — самая тяжёлая операция.
+   Оставляем лёгкое затемнение без backdrop-filter. */
+@media (max-width: 640px) {
+  .drawer.is-open .drawer__backdrop,
+  .modal.is-open .modal__backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .header,
+  .header.is-scrolled {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  /* Чуть короче анимации — на мобильных они ощущаются долгими */
+  .reveal-init {
+    transition-duration: 0.45s;
   }
 }
 
