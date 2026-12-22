@@ -2419,6 +2419,156 @@ legend {
   line-height: 1.5;
 }
 
+/* ======================= ОТСЛЕЖИВАНИЕ ЗАКАЗА ============================= */
+/* Окно в духе юридических документов: одна колонка, шапка, форма и плашка. */
+.modal__dialog--track {
+  display: flex;
+  flex-direction: column;
+  grid-template-columns: none;
+  grid-template-rows: none;
+  width: min(520px, 100%);
+  max-height: min(88vh, 720px);
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+.track__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.track__title {
+  margin-bottom: 8px;
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.track__lead {
+  max-width: 380px;
+  padding-right: 8px;
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+
+.track__body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px 24px;
+}
+
+/* Поле трек-номера: цифры выровнены, чтобы номер читался ровно */
+#trackInput {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* Переключатель службы доставки — компактные пилюли */
+.track__service {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.track__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.track-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.track-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.track-option span {
+  padding: 7px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background 0.24s var(--ease-out-premium),
+    color 0.24s var(--ease-out-premium),
+    border-color 0.24s var(--ease-out-premium);
+}
+
+.track-option:hover span {
+  background: var(--color-surface-hover);
+  border-color: var(--color-border-hover);
+  color: var(--color-text);
+}
+
+.track-option input:checked + span {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+  font-weight: 600;
+}
+
+.track-option input:focus-visible + span {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+/* Строка с определённой службой — мелкая поясняющая подпись */
+.track__resolved {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+
+/* Плашка внизу окна */
+.track__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 24px 24px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.track__note .icon {
+  margin-top: 2px;
+  color: var(--color-tg);
+}
+
+.track__note a {
+  color: var(--color-tg);
+  font-weight: 500;
+  border-bottom: 1px solid transparent;
+  transition: color var(--t-fast), border-color var(--t-fast);
+}
+
+.track__note a:hover {
+  color: var(--color-tg-hover);
+  border-color: currentColor;
+}
+
 .modal__actions {
   display: flex;
   flex-wrap: wrap;
@@ -2879,6 +3029,41 @@ legend {
 
   .doc__foot .btn {
     width: 100%;
+  }
+
+  /* Окно отслеживания на мобильном: компактные отступы,
+     пилюли служб растягиваются на всю ширину по две в ряд */
+  .track__head {
+    padding: 16px 16px 12px;
+  }
+
+  .track__title {
+    font-size: var(--fs-lg);
+  }
+
+  .track__body {
+    padding: 16px;
+    gap: 16px;
+  }
+
+  .track__options {
+    gap: 6px;
+  }
+
+  .track-option {
+    flex: 1 1 calc(50% - 3px);
+    justify-content: center;
+  }
+
+  .track-option span {
+    width: 100%;
+    padding: 8px 10px;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .track__note {
+    margin: 0 16px 16px;
   }
 
   .modal__close {

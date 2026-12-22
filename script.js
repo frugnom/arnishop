@@ -1717,6 +1717,205 @@ function closeLegalModal() {
 }
 
 /* ============================================================================
+   ОТСЛЕЖИВАНИЕ ЗАКАЗА ПО ТРЕК-НОМЕРУ
+   ----------------------------------------------------------------------------
+   Официальных открытых API у СДЭК и Почты нет, поэтому мы открываем их
+   страницы отслеживания с уже подставленным номером в новой вкладке.
+   Для нестандартных номеров используем агрегатор gdeposylka.ru.
+   ========================================================================== */
+
+/**
+ * Приводит трек-номер к виду «только буквы и цифры»:
+ * убирает пробелы, дефисы и прочие разделители.
+ */
+function normalizeTrackNumber(value) {
+  return String(value || "").replace(/[^0-9a-zа-яё]/gi, "").toUpperCase();
+}
+
+/**
+ * Определяет службу доставки по номеру.
+ *  • 13 или 14 цифр — Почта России (стандарт ВПС: RB123456789RU — 13 знаков,
+ *    но у Почты встречаются и 14-значные внутренние треки);
+ *  • 10 цифр — СДЭК;
+ *  • всё остальное — null (универсальный трекер).
+ *
+ * @returns {"post"|"cdek"|null}
+ */
+function detectTrackService(track) {
+  if (!/^\d+$/.test(track)) return null;
+  if (track.length === 13 || track.length === 14) return "post";
+  if (track.length === 10) return "cdek";
+  return null;
+}
+
+/**
+ * Строит ссылку на официальную страницу отслеживания.
+ * Если служба не определена или выбрана «Автоопределение» без совпадения —
+ * ведём на gdeposylka.ru (универсальный трекер).
+ *
+ * @param {string} service — 'cdek' | 'post' | 'auto'
+ * @param {string} track — уже нормализованный номер
+ */
+function buildTrackUrl(service, track) {
+  const detected = service === "auto" ? detectTrackService(track) : service;
+
+  /* Номер подставляем как параметр — так работают официальные страницы
+     и агрегатор. */
+  if (detected === "cdek") {
+    return `https://www.cdek.ru/tracking?order_id=${encodeURIComponent(track)}`;
+  }
+  if (detected === "post") {
+    return `https://www.pochta.ru/tracking#${encodeURIComponent(track)}`;
+  }
+  return `https://gdeposylka.ru/tracking/${encodeURIComponent(track)}`;
+}
+
+/** Человеческое название службы для подсказки. */
+function getServiceLabel(service) {
+  if (service === "cdek") return "СДЭК";
+  if (service === "post") return "Почта России";
+  return "универсальный трекер (gdeposylka.ru)";
+}
+
+/** Выбранная служба доставки в окне отслеживания. */
+function getSelectedTrackService() {
+  const checked = $('#trackOptions input[name="track-service"]:checked');
+  return checked ? checked.value : "auto";
+}
+
+/** Показывает или скрывает ошибку поля трек-номера. */
+function setTrackError(message) {
+  const field = $("#trackField");
+  const input = $("#trackInput");
+  const error = $("#trackError");
+
+  if (message) {
+    field?.classList.add("is-invalid");
+    input?.setAttribute("aria-invalid", "true");
+    if (error) {
+      error.textContent = message;
+      error.hidden = false;
+    }
+  } else {
+    field?.classList.remove("is-invalid");
+    input?.removeAttribute("aria-invalid");
+    if (error) {
+      error.textContent = "";
+      error.hidden = true;
+    }
+  }
+}
+
+/**
+ * Подсказка под переключателем: какая служба будет использована.
+ * Обновляется при вводе и при смене службы.
+ */
+function syncTrackHint() {
+  const hint = $("#trackResolved");
+  if (!hint) return;
+
+  const track = normalizeTrackNumber($("#trackInput")?.value || "");
+  const service = getSelectedTrackService();
+
+  if (!track) {
+    hint.hidden = true;
+    hint.textContent = "";
+    return;
+  }
+
+  hint.hidden = false;
+
+  if (service !== "auto") {
+    hint.textContent = `Будет открыто отслеживание: ${getServiceLabel(service)}`;
+    return;
+  }
+
+  const detected = detectTrackService(track);
+  hint.textContent = detected
+    ? `Определено: ${getServiceLabel(detected)} (${track.length} знаков)`
+    : `Служба не распознана (${track.length} знаков) — откроем универсальный трекер`;
+}
+
+/** Открывает окно отслеживания заказа. */
+function openTrackModal() {
+  const modal = $("#trackModal");
+  if (!modal || !modal.hidden) return;
+
+  state.lastFocused = document.activeElement;
+  modal.hidden = false;
+  document.body.classList.add("is-locked");
+
+  /* Номер не стираем: покупатель может вернуться к проверке */
+  syncTrackHint();
+
+  requestAnimationFrame(() => {
+    modal.classList.add("is-open");
+    $("#trackInput")?.focus({ preventScroll: true });
+  });
+}
+
+/** Закрывает окно отслеживания. */
+function closeTrackModal() {
+  const modal = $("#trackModal");
+  if (!modal || modal.hidden) return;
+
+  modal.classList.remove("is-open");
+
+  window.setTimeout(() => {
+    modal.hidden = true;
+    if (
+      !$("#productModal")?.classList.contains("is-open") &&
+      !$("#cartDrawer")?.classList.contains("is-open") &&
+      !$("#mobileMenu")?.classList.contains("is-open") &&
+      !$("#legalModal")?.classList.contains("is-open")
+    ) {
+      document.body.classList.remove("is-locked");
+    }
+    if (state.lastFocused instanceof HTMLElement) {
+      state.lastFocused.focus({ preventScroll: true });
+    }
+  }, 200);
+}
+
+/**
+ * Обработчик «Проверить статус»:
+ * нормализуем номер, проверяем на пустоту и открываем трекер в новой вкладке.
+ */
+function submitTrack() {
+  const input = $("#trackInput");
+  const raw = input ? input.value : "";
+  const track = normalizeTrackNumber(raw);
+
+  /* Очищаем поле от пробелов, чтобы номер можно было сразу скопировать */
+  if (input && raw !== track) input.value = track;
+
+  if (!track) {
+    setTrackError("Введите трек-номер");
+    input?.focus();
+    return;
+  }
+
+  if (track.length < 6) {
+    setTrackError("Трек-номер слишком короткий — проверьте ввод");
+    input?.focus();
+    return;
+  }
+
+  setTrackError("");
+
+  const url = buildTrackUrl(getSelectedTrackService(), track);
+  const opened = window.open(url, "_blank", "noopener,noreferrer");
+
+  /* Некоторые блокировщики возвращают null — предупреждаем, что вкладка
+     не открылась, и оставляем ссылку доступной. */
+  if (opened) {
+    showToast("Открываем страницу отслеживания");
+  } else {
+    showToast("Разрешите всплывающие окна, чтобы открыть трекер");
+  }
+}
+
+/* ============================================================================
    КОРЗИНА — ОТКРЫТИЕ / ЗАКРЫТИЕ ПАНЕЛИ
    ========================================================================== */
 function openCart() {
@@ -1882,6 +2081,12 @@ function trapFocus(container, event) {
 
 /** Закрывает верхний открытый слой по Esc. */
 function closeTopLayer() {
+  const track = $("#trackModal");
+  if (track && !track.hidden) {
+    closeTrackModal();
+    return true;
+  }
+
   const legal = $("#legalModal");
   if (legal && !legal.hidden) {
     closeLegalModal();
@@ -2637,6 +2842,12 @@ function init() {
     }
 
     if (event.key === "Tab") {
+      const track = $("#trackModal");
+      if (track && !track.hidden) {
+        trapFocus(track.querySelector(".modal__dialog--track"), event);
+        return;
+      }
+
       const legal = $("#legalModal");
       if (legal && !legal.hidden) {
         trapFocus(legal.querySelector(".modal__dialog--doc"), event);
@@ -2688,6 +2899,39 @@ function init() {
   $$("[data-close-legal]").forEach((node) => {
     node.addEventListener("click", closeLegalModal);
   });
+
+  /* --- Отслеживание заказа --- */
+  $$("[data-open-track]").forEach((node) => {
+    node.addEventListener("click", (event) => {
+      event.preventDefault();
+      /* Из мобильного меню сначала закрываем шторку, иначе она перекроет окно */
+      if (node.closest("#mobileMenu")) closeMobileMenu();
+      openTrackModal();
+    });
+  });
+
+  $$("[data-close-track]").forEach((node) => {
+    node.addEventListener("click", closeTrackModal);
+  });
+
+  $("#trackForm")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitTrack();
+  });
+
+  /* Подсказка «какая служба будет использована» — на ввод и смену службы */
+  $("#trackInput")?.addEventListener("input", () => {
+    /* Номер вводим без пробелов и мусора */
+    const input = $("#trackInput");
+    const cleaned = normalizeTrackNumber(input.value);
+    if (input.value !== cleaned) input.value = cleaned;
+
+    /* Ошибку снимаем, как только покупатель начал печатать */
+    if ($("#trackField")?.classList.contains("is-invalid")) setTrackError("");
+    syncTrackHint();
+  });
+
+  $("#trackOptions")?.addEventListener("change", syncTrackHint);
 
   /* --- Синхронизация корзины между вкладками --- */
   window.addEventListener("storage", (event) => {
