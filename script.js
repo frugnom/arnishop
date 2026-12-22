@@ -320,14 +320,20 @@ function createCard(product) {
   const card = el("article", { class: "card", dataset: { id: product.id } });
 
   /* --- Медиа с бейджем --- */
-  const media = el("button", {
+  const images = getGalleryImages(product);
+  const hasManyPhotos = images.length > 1;
+
+  /* Первое фото зависит от выбранного варианта (цвета) */
+  const startIndex = hasManyPhotos ? Math.max(0, resolveVariantImageIndex(product, variant, images)) : 0;
+
+  const mediaBtn = el("button", {
     class: "card__media",
     type: "button",
     "aria-label": `Подробнее о ${product.name}`,
     dataset: { action: "details" },
   }, [
     el("img", {
-      src: product.image,
+      src: images[startIndex] || product.image,
       alt: product.name,
       width: "800",
       height: "600",
@@ -339,7 +345,48 @@ function createCard(product) {
   if (product.badge) {
     const label = product.badge === "new" ? "Новинка" : "Хит";
     const badgeClass = product.badge === "new" ? "badge badge--new card__badge" : "badge card__badge";
-    media.append(el("span", { class: badgeClass, text: label }));
+    mediaBtn.append(el("span", { class: badgeClass, text: label }));
+  }
+
+  /* Обёртка: фото-кнопка + стрелки и точки для листания без открытия модалки.
+     Стрелки вынесены из <button>, иначе получились бы кнопки внутри кнопки
+     (невалидный HTML и поломанные клики). */
+  const media = el("div", { class: "card__media-wrap", dataset: { gallery: product.id, index: String(startIndex) } }, [mediaBtn]);
+
+  if (hasManyPhotos) {
+    media.classList.add("has-gallery");
+
+    media.append(
+      el("button", {
+        class: "card__arrow card__arrow--prev",
+        type: "button",
+        dataset: { action: "card-prev" },
+        "aria-label": `Предыдущее фото: ${product.name}`,
+        text: "‹",
+      }),
+      el("button", {
+        class: "card__arrow card__arrow--next",
+        type: "button",
+        dataset: { action: "card-next" },
+        "aria-label": `Следующее фото: ${product.name}`,
+        text: "›",
+      })
+    );
+
+    /* Мини-индикаторы (точки) внизу картинки */
+    const dots = el("div", { class: "card__dots", role: "group", "aria-label": "Фотографии товара" });
+    images.forEach((src, index) => {
+      dots.append(
+        el("button", {
+          class: `card__dot${index === startIndex ? " is-active" : ""}`,
+          type: "button",
+          dataset: { action: "card-dot", index: String(index) },
+          "aria-label": `Фото ${index + 1} из ${images.length}`,
+          "aria-current": index === startIndex ? "true" : "false",
+        })
+      );
+    });
+    media.append(dots);
   }
 
   /* --- Тело карточки --- */
@@ -418,6 +465,46 @@ function createCard(product) {
   card.append(media, body);
 
   return card;
+}
+
+/**
+ * Показывает в карточке каталога фото по индексу (с циклом).
+ * Обновляет картинку, счётчик текущей точки и активные индикаторы.
+ *
+ * @param {Element} card — карточка .card в сетке
+ * @param {object} product — товар
+ * @param {number} index — желаемый индекс фото
+ */
+function showCardPhoto(card, product, index) {
+  const wrap = card?.querySelector(".card__media-wrap");
+  if (!wrap) return;
+
+  const images = getGalleryImages(product);
+  if (!images.length) return;
+
+  /* Циклическое листание: с последнего — на первое и наоборот */
+  const total = images.length;
+  const next = ((index % total) + total) % total;
+  wrap.dataset.index = String(next);
+
+  const img = wrap.querySelector("img");
+  if (img) {
+    const src = images[next];
+    if (img.getAttribute("src") !== src) {
+      img.setAttribute("src", src);
+      img.alt = `${product.name} — фото ${next + 1} из ${total}`;
+      /* Короткий fade, чтобы смена не была резкой */
+      img.style.animation = "none";
+      void img.offsetWidth;
+      img.style.animation = "";
+    }
+  }
+
+  wrap.querySelectorAll(".card__dot").forEach((dot, i) => {
+    const isActive = i === next;
+    dot.classList.toggle("is-active", isActive);
+    dot.setAttribute("aria-current", isActive ? "true" : "false");
+  });
 }
 
 /** Текущий список товаров с учётом фильтра и поиска. */
@@ -2329,19 +2416,42 @@ function renderGallery(product) {
 }
 
 /**
- * Ищет индекс фото, соответствующего выбранному варианту.
- * Вариант «Коричневый — 4XL» сопоставляется с файлом kurtka-brown.jpg
- * по слову «коричнев» → «brown». Если совпадения нет — возвращает -1.
+ * Ищет индекс фото для варианта товара.
+ *
+ * Порядок поиска:
+ *  1) явная привязка product.variantImages: { "Чёрный — 4XL": 0 | "путь.jpg" };
+ *  2) словарь цветов: «чёрн»/«черн» → black, «коричн» → brown и т.д.;
+ *  3) любое слово варианта, встречающееся в имени файла.
+ *
+ * @returns {number} индекс фото или -1, если совпадения нет
  */
-function getVariantImageIndex(product) {
-  const variant = product.variants.find((item) => item.id === modalVariantId);
-  if (!variant || !galleryImages.length) return -1;
+function resolveVariantImageIndex(product, variant, images) {
+  if (!variant || !images || !images.length) return -1;
 
-  /* Английские соответствия частых цветов в именах файлов */
+  /* --- 1. Явная привязка из products.js --- */
+  const map = product.variantImages;
+  if (map && typeof map === "object") {
+    const mapped = map[variant.label];
+    if (mapped !== undefined && mapped !== null) {
+      /* Значение может быть индексом (0, 1) или путём к файлу */
+      if (typeof mapped === "number") {
+        if (mapped >= 0 && mapped < images.length) return mapped;
+      } else if (typeof mapped === "string") {
+        const byPath = images.indexOf(mapped);
+        if (byPath >= 0) return byPath;
+        /* Путь может быть относительным — сравниваем по имени файла */
+        const byName = images.findIndex((src) => src.endsWith(mapped) || mapped.endsWith(src));
+        if (byName >= 0) return byName;
+      }
+    }
+  }
+
+  const label = variant.label.toLowerCase();
+
+  /* --- 2. Словарь цветов --- */
   const COLORS = {
     чёрн: "black",
     черн: "black",
-    brown: "brown",
     коричн: "brown",
     бел: "white",
     красн: "red",
@@ -2351,23 +2461,26 @@ function getVariantImageIndex(product) {
     сер: "grey",
   };
 
-  const label = variant.label.toLowerCase();
-
-  /* 1) Прямое совпадение слова из названия варианта с именем файла */
   for (const [ru, en] of Object.entries(COLORS)) {
     if (!label.includes(ru)) continue;
-    const idx = galleryImages.findIndex((src) => src.toLowerCase().includes(en));
+    const idx = images.findIndex((src) => src.toLowerCase().includes(en));
     if (idx >= 0) return idx;
   }
 
-  /* 2) Любое слово варианта, встречающееся в пути к фото */
+  /* --- 3. Слова из названия варианта --- */
   const words = label.split(/[^a-zа-яё0-9]+/i).filter((w) => w.length >= 4);
   for (const word of words) {
-    const idx = galleryImages.findIndex((src) => src.toLowerCase().includes(word));
+    const idx = images.findIndex((src) => src.toLowerCase().includes(word));
     if (idx >= 0) return idx;
   }
 
   return -1;
+}
+
+/** Индекс фото для варианта, выбранного в модальном окне. */
+function getVariantImageIndex(product) {
+  const variant = product.variants.find((item) => item.id === modalVariantId);
+  return resolveVariantImageIndex(product, variant, galleryImages);
 }
 
 /** Обработчик touchstart на области фото. */
@@ -3110,6 +3223,29 @@ function handleGridClick(event) {
 
   const action = control.dataset.action;
 
+  /* --- Листание фото прямо в карточке (без открытия модалки) --- */
+  if (action === "card-prev" || action === "card-next" || action === "card-dot") {
+    /* Клик по стрелке не должен открывать карточку */
+    event.preventDefault();
+    event.stopPropagation();
+
+    const wrap = control.closest(".card__media-wrap");
+    if (!wrap) return;
+
+    const images = getGalleryImages(product);
+    if (images.length < 2) return;
+
+    const current = Number(wrap.dataset.index) || 0;
+    let next = current;
+
+    if (action === "card-next") next = current + 1;
+    else if (action === "card-prev") next = current - 1;
+    else next = Number(control.dataset.index) || 0;
+
+    showCardPhoto(card, product, next);
+    return;
+  }
+
   if (action === "variant") {
     const variantId = control.dataset.variant;
     const variant = product.variants.find((item) => item.id === variantId);
@@ -3139,6 +3275,10 @@ function handleGridClick(event) {
       tg.setAttribute("href", buildTelegramLink(buildQuickBuyText(product, variant)));
       tg.setAttribute("aria-label", `Купить в 1 клик: ${product.name}, ${variant.label}`);
     }
+
+    /* Фото в карточке — под выбранный цвет/вариант */
+    const variantImageIndex = resolveVariantImageIndex(product, variant, getGalleryImages(product));
+    if (variantImageIndex >= 0) showCardPhoto(card, product, variantImageIndex);
 
     return;
   }

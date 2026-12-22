@@ -127,6 +127,31 @@ button {
   cursor: pointer;
 }
 
+/* ============================================================================
+   ОТКЛЮЧЕНИЕ DOUBLE-TAP ZOOM
+   ----------------------------------------------------------------------------
+   На смартфонах быстрый повторный тап по кнопке (например, «+» в количестве)
+   браузер воспринимает как жест масштабирования и приближает страницу.
+   touch-action: manipulation убирает двойной тап-зум, но оставляет
+   обычную прокрутку и pinch-zoom двумя пальцами (доступность).
+   ========================================================================== */
+button,
+a,
+input,
+select,
+textarea,
+label,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+/* Кнопки изменения количества и стрелки галереи — самые частые цели
+   для быстрых повторных нажатий. */
+.qty__btn,
+.gallery__arrow {
+  touch-action: manipulation;
+}
+
 h1,
 h2,
 h3,
@@ -923,14 +948,25 @@ legend {
   }
 }
 
-.card__media {
+/* Обёртка медиа-блока карточки: держит пропорции и обрезает зум,
+   а кнопки-стрелки и точки лежат поверх неё, вне кнопки «Подробнее». */
+.card__media-wrap {
   position: relative;
-  display: block;
   width: 100%;
-  padding: 0;
   overflow: hidden;
   background: #0d0d10;
   aspect-ratio: 4 / 3;
+}
+
+.card__media {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: #0d0d10;
   cursor: pointer;
 }
 
@@ -941,6 +977,108 @@ legend {
   /* Зум картинки — тоже на свойстве scale, без transform */
   transition: scale 0.5s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: scale;
+  /* Мягкая смена фото при листании */
+  animation: card-photo-fade 0.28s var(--ease-out-premium) both;
+}
+
+@keyframes card-photo-fade {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ------------------- Стрелки и точки на карточке ------------------------- */
+.card__arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  transform: translateY(-50%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  background: rgba(20, 20, 23, 0.75);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: var(--color-text);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    opacity 0.24s var(--ease-out-premium),
+    background 0.24s var(--ease-out-premium),
+    border-color 0.24s var(--ease-out-premium);
+}
+
+.card__arrow--prev {
+  left: 8px;
+}
+
+.card__arrow--next {
+  right: 8px;
+}
+
+.card__arrow:hover {
+  background: rgba(40, 40, 48, 0.92);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+/* Точки-индикаторы внизу фото */
+.card__dots {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+  padding: 4px 8px;
+  transform: translateX(-50%);
+  border-radius: var(--radius-pill);
+  background: rgba(20, 20, 23, 0.7);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.card__dot {
+  width: 5px;
+  height: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background 0.2s var(--ease-out-premium),
+    width 0.2s var(--ease-out-premium);
+}
+
+.card__dot.is-active {
+  width: 12px;
+  border-radius: var(--radius-pill);
+  background: #ffffff;
+}
+
+/* На ПК стрелки и точки проявляются при наведении на карточку */
+@media (hover: hover) and (pointer: fine) {
+  .card__arrow,
+  .card__dots {
+    opacity: 0;
+  }
+
+  .card:hover .card__arrow,
+  .card:hover .card__dots,
+  .card:focus-within .card__arrow,
+  .card:focus-within .card__dots {
+    opacity: 1;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -3689,6 +3827,61 @@ legend {
   .search__field {
     --search-width: min(240px, 52vw);
   }
+
+  /* На телефоне нет курсора — стрелки и точки на карточках
+     видны сразу, чтобы фото можно было листать пальцем в ленте. */
+  .card__arrow,
+  .card__dots {
+    opacity: 1;
+  }
+
+  /* Крупнее для попадания пальцем */
+  .card__arrow {
+    width: 32px;
+    height: 32px;
+    font-size: 1.125rem;
+  }
+
+  /* ------------------------------------------------------------------------
+     iOS НЕ ПРИБЛИЖАЕТ ЭКРАН, ЕСЛИ ШРИФТ В ПОЛЕ >= 16px.
+     Срабатывает автозум при фокусе на input/select/textarea с font-size
+     меньше 16px. Ставим ровно 16px для всех полей магазина:
+     корзина и оформление заказа, трекинг, чат поддержки, отзывы,
+     поиск в шапке.
+     ------------------------------------------------------------------------ */
+  .field__input,
+  .search__input,
+  #chatContact,
+  #chatMessage,
+  #trackInput,
+  #reviewAuthor,
+  #reviewCity,
+  #reviewProduct,
+  #reviewText,
+  #reviewContact,
+  #customerName,
+  #customerPhone,
+  #customerContact,
+  #customerCity,
+  #customerAddress,
+  #customerIndex,
+  #customerComment,
+  #promoInput {
+    font-size: 16px;
+  }
+
+  /* Страховка для любых текстовых полей внутри модалок, корзины и чата.
+     Радио-кнопки и чекбоксы исключаем: они скрыты и шрифт им не важен. */
+  .modal input:not([type="radio"]):not([type="checkbox"]),
+  .modal select,
+  .modal textarea,
+  .drawer input:not([type="radio"]):not([type="checkbox"]),
+  .drawer select,
+  .drawer textarea,
+  .chat input:not([type="radio"]):not([type="checkbox"]),
+  .chat textarea {
+    font-size: 16px;
+  }
 }
 
 @media (max-width: 640px) {
@@ -3908,7 +4101,8 @@ legend {
     grid-template-columns: 1fr;
   }
 
-  .card__media {
+  /* Пропорции теперь задаёт обёртка медиа-блока */
+  .card__media-wrap {
     aspect-ratio: 16 / 11;
   }
 
