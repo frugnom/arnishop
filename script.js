@@ -2986,10 +2986,6 @@ function handleGridClick(event) {
 /* Единый наблюдатель для появления элементов при прокрутке. */
 let revealObserver = null;
 
-/* Шаг каскада и жёсткий предел задержки: 0 / 50 / 100 мс — не больше. */
-const REVEAL_STAGGER_MS = 50;
-const REVEAL_MAX_DELAY_MS = 100;
-
 /* Пользователь попросил уменьшить анимацию — уважаем настройку системы. */
 const prefersReducedMotion =
   typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -2999,77 +2995,57 @@ const prefersReducedMotion =
  * Если браузер не поддерживает IntersectionObserver или включено
  * prefers-reduced-motion — элементы просто остаются видимыми.
  *
- * Наблюдатель работает постоянно: класс видимости добавляется при входе
- * элемента в экран и снимается при выходе. Поэтому блоки плавно появляются
- * при каждом прокрутке — и вниз, и вверх.
+ * Срабатывание ОДНОРАЗОВОЕ: как только элемент показался, добавляем
+ * is-visible и сразу снимаем наблюдение. Класс больше никогда не снимается —
+ * именно повторный сброс при прокрутке вверх давал визуальные рывки
+ * (элемент успевал «погаснуть», пока браузер дорисовывал кадр).
  *
- * Пороги подобраны так, чтобы убрать дёргание на границе экрана:
- *  • показ — только когда элемент показан хотя бы на 12%;
- *  • скрытие — только когда он покинул экран полностью.
- * Между этими состояниями есть «мёртвая зона»: если элемент чуть-чуть
- * выглянул из-за края, он не начинает мигать туда-обратно.
+ * Одна наблюдательская операция вместо постоянного отслеживания ещё и
+ * заметно разгружает главный поток при быстрой прокрутке.
  */
 function initReveal() {
   if (prefersReducedMotion || !("IntersectionObserver" in window)) return;
 
   revealObserver = new IntersectionObserver(
-    (entries) => {
+    (entries, observer) => {
       entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+
         const node = entry.target;
+        node.classList.add("is-visible");
+        /* Совместимость со старым классом */
+        node.classList.add("is-revealed");
 
-        /* Полностью ушёл за пределы экрана — скрываем.
-           Проверяем не только isIntersecting, но и intersectionRatio:
-           на границе браузер иногда отдаёт пересечение толщиной в пиксель. */
-        if (!entry.isIntersecting || entry.intersectionRatio === 0) {
-          node.classList.remove("is-visible");
-          node.classList.remove("is-revealed");
-          return;
-        }
-
-        /* Элемент в экране и показан достаточно (>= 12%) — проявляем */
-        if (entry.intersectionRatio >= 0.12) {
-          node.classList.add("is-visible");
-          /* Совместимость: старый класс тоже держим, чтобы не сломать
-             стили, где ещё используется .is-revealed */
-          node.classList.add("is-revealed");
-
-          /* Inline-transform от расширений мог бы перебить :hover —
-             убираем его, если он вообще есть. Собственная анимация
-             теперь на свойстве translate, так что transform свободен. */
-          if (node.style.transform) node.style.removeProperty("transform");
-        }
-        /* Между 0 и 12% — ничего не меняем: элемент уже виденный остаётся
-           видимым, скрытый остаётся скрытым. Это и есть «мёртвая зона». */
+        /* Одноразово: снимаем наблюдение, назад элемент не прячем */
+        observer.unobserve(node);
       });
     },
     {
-      /* Без отступов: границы экрана считаем точно, а защиту от мигания
-         обеспечивают пороги показа/скрытия. */
-      rootMargin: "0px",
-      threshold: [0, 0.12],
+      /* Срабатываем, когда элемент показался хотя бы на 12% — край уже
+         заметно в кадре, но ещё не на самой линии сгиба. */
+      rootMargin: "0px 0px -8% 0px",
+      threshold: 0.12,
     }
   );
 }
 
 /**
- * Готовит элемент к появлению. Каскадная задержка задаётся через
- * CSS-переменную, поэтому её не нужно повторно ставить при перерисовке.
+ * Готовит элемент к появлению.
+ * Каскад задаётся CSS-переменной --stagger (0, 1 или 2) — без вычислений
+ * в JS: браузер сам умножает её на шаг в transition-delay.
  *
  * @param {Element} node
- * @param {number} index — позиция в ряду (для stagger-эффекта)
- * @param {number} stepMs — шаг задержки между соседними элементами
+ * @param {number} index — позиция в ряду; берём остаток от деления на 3
  */
-function prepareReveal(node, index = 0, stepMs = 60) {
+function prepareReveal(node, index = 0) {
   if (!node || !revealObserver) return;
 
   /* Элемент уже под наблюдением — повторно не готовим, иначе
      при перерисовке сетки он мигнёт и проиграет анимацию заново. */
   if (node.classList.contains("reveal-init")) return;
 
-  /* Ограничиваем задержку 100 мс, чтобы длинные списки не «тормозили» */
-  const delay = Math.min(Math.max(0, index) * stepMs, REVEAL_MAX_DELAY_MS);
-  node.style.setProperty("--reveal-delay", `${delay}ms`);
-  node.dataset.revealDelay = String(delay);
+  /* Только номер в ряду: 0, 1 или 2. Никаких расчётов миллисекунд. */
+  node.style.setProperty("--stagger", String(index % 3));
   node.classList.add("reveal-init");
   revealObserver.observe(node);
 }
@@ -3086,7 +3062,7 @@ function revealGridItems(grid) {
   if (!grid || !revealObserver) return;
 
   Array.from(grid.children).forEach((node, index) => {
-    prepareReveal(node, index % 3, REVEAL_STAGGER_MS);
+    prepareReveal(node, index);
   });
 }
 
@@ -3100,18 +3076,16 @@ function initSectionReveal() {
   /* Ряды однотипных карточек — с каскадом внутри ряда */
   [".info__grid", ".support", ".strip__inner"].forEach((selector) => {
     $$(selector).forEach((group) => {
-      Array.from(group.children).forEach((node, index) =>
-        prepareReveal(node, index % 3, REVEAL_STAGGER_MS)
-      );
+      Array.from(group.children).forEach((node, index) => prepareReveal(node, index));
     });
   });
 
   /* Заголовки секций — по одному, без каскада */
-  $$(".section__head").forEach((node) => prepareReveal(node, 0, 0));
+  $$(".section__head").forEach((node) => prepareReveal(node, 0));
 
   /* Подвал целиком */
   const footerInner = $(".footer__inner");
-  if (footerInner) prepareReveal(footerInner, 0, 0);
+  if (footerInner) prepareReveal(footerInner, 0);
 }
 
 /* ============================================================================

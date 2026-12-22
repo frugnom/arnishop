@@ -71,8 +71,6 @@
   /* Свечение акцентных кнопок */
   --glow-primary: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 28px rgba(255, 255, 255, 0.16);
   --glow-tg: 0 0 0 1px rgba(42, 171, 238, 0.35), 0 8px 28px rgba(42, 171, 238, 0.32);
-
-  --reveal-distance: 18px;
 }
 
 /* ------------------------------ СБРОС ------------------------------------ */
@@ -2907,32 +2905,32 @@ legend {
    Поэтому если JS не загрузился или браузер не умеет IntersectionObserver,
    элементы остаются видимыми — контент никогда не «пропадает».
 
-   ВАЖНО: появление анимируется свойствами translate и opacity,
-   а наведение — свойствами translate и scale. Свойство transform
-   в обоих случаях не используется, поэтому браузер не «перезапускает»
-   анимацию при переключении классов — рывков на границе экрана нет.
+   ОПТИМИЗАЦИЯ ПОД GPU:
+   • анимируются только opacity и transform — оба обрабатываются
+     композитором и не вызывают пересчёт раскладки;
+   • translate3d/translateZ(0) выносит слой на GPU заранее,
+     поэтому первый кадр анимации не «дёргается» при создании слоя;
+   • каскад считается в CSS (calc из --stagger), а не в JS.
    ========================================================================== */
 .reveal-init {
   opacity: 0;
-  translate: 0 var(--reveal-distance);
+  transform: translate3d(0, 16px, 0);
   transition:
-    opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
-    translate 0.65s cubic-bezier(0.16, 1, 0.3, 1),
-    scale 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.35s ease,
-    border-color 0.35s ease;
-  transition-delay: var(--reveal-delay, 0ms);
-  /* Подсказываем браузеру оптимизировать анимацию заранее */
-  will-change: opacity, translate;
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  /* Порядок карточки в ряду: 0 / 1 / 2 → задержка 0 / 60 / 120 мс */
+  transition-delay: calc(var(--stagger, 0) * 60ms);
+  /* Слой на GPU создан заранее — без этого первый кадр подвисает */
+  will-change: opacity, transform;
+  /* Изолируем слой: анимация не заставляет перерисовывать соседей */
+  backface-visibility: hidden;
 }
 
-/* Класс видимости: ставьте при попадании в экран,
-   снимайте — когда элемент уходит за край. */
+/* Класс видимости ставится один раз и больше не снимается */
 .reveal-init.is-visible,
 .reveal-init.is-revealed {
   opacity: 1;
-  translate: 0 0;
-  scale: 1;
+  transform: translate3d(0, 0, 0);
 }
 
 /* Счётчик корзины в шапке — «пульсация» при добавлении товара */
@@ -3340,8 +3338,9 @@ legend {
   /* Элементы reveal-анимации должны быть сразу видимы */
   .reveal-init {
     opacity: 1 !important;
-    translate: none !important;
+    transform: none !important;
     transition: none !important;
+    transition-delay: 0ms !important;
   }
 
   /* Никаких сдвигов карточек и зума картинок (важно перебить
@@ -3349,8 +3348,6 @@ legend {
   .card:hover,
   .card:active,
   .card:focus-within {
-    translate: none !important;
-    scale: none !important;
     transform: none !important;
   }
 
@@ -3369,18 +3366,20 @@ legend {
    после тапа, либо лишний раз вызывают перерисовку слоёв.
    ========================================================================== */
 @media (hover: none) {
-  /* Карточки не «прыгают» и не залипают увеличенными под пальцем */
-  .card:hover,
-  .card:active {
-    scale: none;
+  /* Карточки не «прыгают» и не залипают увеличенными под пальцем.
+     Правило применяем только к уже проявившимся карточкам: иначе
+     касание во время появления сбивало бы scroll-reveal transform. */
+  .card.is-visible:hover,
+  .card.is-visible:active {
     transform: none;
+    scale: none;
     border-color: var(--color-border);
     box-shadow: none;
     z-index: auto;
   }
 
-  .card:hover .card__media img,
-  .card:active .card__media img {
+  .card.is-visible:hover .card__media img,
+  .card.is-visible:active .card__media img {
     scale: none;
     transform: none;
   }
@@ -3417,8 +3416,6 @@ legend {
   /* Чуть короче анимации — на мобильных они ощущаются долгими */
   .reveal-init {
     transition-duration: 0.45s;
-    /* Меньше сдвиг — меньше работы при прокрутке на слабых телефонах */
-    --reveal-distance: 16px;
   }
 }
 
@@ -3802,27 +3799,26 @@ legend {
    ========================================================================== */
 @media (hover: hover) and (pointer: fine) {
   .catalog-grid .product-card,
-  .product-grid .card {
+  .product-grid .card,
+  .product-grid .card.is-visible {
+    /* Анимируем только transform и рамку. box-shadow убран из transition:
+       его перерисовка — самая частая причина микрофризов при наведении. */
     transition:
-      translate 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-      scale 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-      box-shadow 0.35s ease,
+      transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
       border-color 0.35s ease !important;
     /* Задержка каскада от scroll-reveal не должна тормозить hover */
     transition-delay: 0s !important;
   }
 
   .catalog-grid .product-card:hover,
-  .product-grid .card:hover {
-    /* Только translate и scale — transform остаётся свободным
-       для скролл-анимации и не даёт рывков при смене классов */
-    translate: 0 -10px !important;
-    scale: 1.035 !important;
+  .product-grid .card.is-visible:hover {
+    /* Карточка уже проявилась, поэтому её transform свободен для подъёма */
+    transform: translate3d(0, -6px, 0) scale(1.02) !important;
+    transition-delay: 0ms !important;
     z-index: 20 !important;
-    border-color: rgba(255, 255, 255, 0.3) !important;
-    box-shadow:
-      0 24px 48px -12px rgba(0, 0, 0, 0.9),
-      0 0 20px rgba(255, 255, 255, 0.08) !important;
+    border-color: rgba(255, 255, 255, 0.25) !important;
+    /* Статичная тень: задаётся сразу, без анимации — не вызывает перерисовки */
+    box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.85) !important;
   }
 }
 
