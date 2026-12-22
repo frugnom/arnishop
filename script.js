@@ -2322,8 +2322,38 @@ let galleryImages = [];
 let galleryTouchStartX = null;
 let galleryTouchStartY = null;
 
-/* Минимальное смещение пальца, чтобы считать это свайпом (не прокруткой). */
-const SWIPE_THRESHOLD = 40;
+/* Минимальное смещение пальца по X, чтобы считать это свайпом. */
+const SWIPE_THRESHOLD = 35;
+
+/* Флаг «только что был свайп»: не даём touchend превратиться в клик
+   и открыть модалку товара сразу после листания фото. */
+let wasSwiped = false;
+let swipeResetTimer = null;
+
+/**
+ * Взводит флаг свайпа на 300 мс. Обработчик клика по карточке
+ * проверяет его и игнорирует нажатие.
+ */
+function markSwiped() {
+  wasSwiped = true;
+  if (swipeResetTimer) window.clearTimeout(swipeResetTimer);
+  swipeResetTimer = window.setTimeout(() => {
+    wasSwiped = false;
+    swipeResetTimer = null;
+  }, 300);
+}
+
+/**
+ * Общий разбор жеста: возвращает направление свайпа
+ * (1 — влево/следующее, -1 — вправо/предыдущее) или 0.
+ */
+function getSwipeDirection(dx, dy) {
+  /* Горизонтальный сдвиг должен быть заметнее вертикального —
+     иначе это прокрутка страницы, а не свайп */
+  if (Math.abs(dx) <= SWIPE_THRESHOLD) return 0;
+  if (Math.abs(dx) <= Math.abs(dy)) return 0;
+  return dx < 0 ? 1 : -1;
+}
 
 /**
  * Фото товара для галереи — БЕЗ дубликатов.
@@ -2529,12 +2559,95 @@ function onGalleryTouchEnd(event) {
   galleryTouchStartX = null;
   galleryTouchStartY = null;
 
-  /* Вертикальное движение сильнее — это прокрутка, а не свайп */
-  if (Math.abs(dx) < SWIPE_THRESHOLD || Math.abs(dx) <= Math.abs(dy)) return;
+  const direction = getSwipeDirection(dx, dy);
+  if (!direction) return;
   if (galleryImages.length < 2) return;
 
   /* Свайп влево — следующее фото, вправо — предыдущее */
-  stepGallery(dx < 0 ? 1 : -1);
+  markSwiped();
+  stepGallery(direction);
+}
+
+/* Начало касания на карточке каталога. */
+let cardTouchStartX = null;
+let cardTouchStartY = null;
+let cardTouchTarget = null;
+
+/**
+ * Подключает свайп фото к карточкам каталога.
+ * Слушатели вешаем на сетки (делегирование), потому что карточки
+ * пересоздаются при смене фильтра и поиске.
+ */
+function initCardSwipe() {
+  ["#productGrid", "#newGrid"].forEach((selector) => {
+    const grid = $(selector);
+    if (!grid) return;
+
+    grid.addEventListener(
+      "touchstart",
+      (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+
+        /* Стрелкам и точкам свайп не нужен — они обрабатывают тап сами */
+        if (target.closest(".card__arrow, .card__dot")) return;
+
+        const wrap = target.closest(".card__media-wrap");
+        if (!wrap) return;
+        /* У карточки с одним фото листать нечего */
+        if (wrap.querySelectorAll(".card__dot").length < 2) return;
+
+        const touch = event.changedTouches && event.changedTouches[0];
+        if (!touch) return;
+
+        cardTouchStartX = touch.clientX;
+        cardTouchStartY = touch.clientY;
+        cardTouchTarget = wrap;
+      },
+      { passive: true }
+    );
+
+    grid.addEventListener(
+      "touchend",
+      (event) => {
+        if (cardTouchStartX === null || !cardTouchTarget) return;
+
+        const touch = event.changedTouches && event.changedTouches[0];
+        if (!touch) {
+          cardTouchStartX = null;
+          cardTouchStartY = null;
+          cardTouchTarget = null;
+          return;
+        }
+
+        const dx = touch.clientX - cardTouchStartX;
+        const dy = touch.clientY - cardTouchStartY;
+        const wrap = cardTouchTarget;
+
+        cardTouchStartX = null;
+        cardTouchStartY = null;
+        cardTouchTarget = null;
+
+        const direction = getSwipeDirection(dx, dy);
+        if (!direction) return;
+
+        const card = wrap.closest(".card");
+        const product = card ? getProductById(card.dataset.id) : null;
+        if (!card || !product) return;
+
+        const images = getGalleryImages(product);
+        if (images.length < 2) return;
+
+        /* Взводим флаг, чтобы touchend не превратился в клик по карточке */
+        markSwiped();
+
+        const rawIndex = Number(wrap.dataset.slideIndex ?? wrap.dataset.index);
+        const current = Number.isFinite(rawIndex) ? ((Math.trunc(rawIndex) % images.length) + images.length) % images.length : 0;
+        showCardPhoto(card, product, current + direction);
+      },
+      { passive: true }
+    );
+  });
 }
 
 /** Открывает модальное окно товара. */
@@ -3238,6 +3351,14 @@ function handleGridClick(event) {
   const target = event.target instanceof Element ? event.target : null;
   if (!target) return;
 
+  /* После свайпа браузер может прислать click — игнорируем его,
+     чтобы модалка не открывалась случайно (флаг живёт 300 мс). */
+  if (wasSwiped && !target.closest("a")) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+
   const control = target.closest("[data-action]");
   if (!control) return;
 
@@ -3887,6 +4008,9 @@ function init() {
       { passive: true, capture: true }
     );
   });
+
+  /* --- Свайп фото прямо в карточках каталога --- */
+  initCardSwipe();
 
   /* --- Модальное окно --- */
   $("#productModal")?.addEventListener("click", (event) => {

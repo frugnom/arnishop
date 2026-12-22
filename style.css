@@ -956,6 +956,9 @@ legend {
   overflow: hidden;
   background: #0d0d10;
   aspect-ratio: 4 / 3;
+  /* Вертикальная прокрутка страницы работает, горизонтальный свайп
+     перехватывает JS (touchstart/touchend) без жеста браузера */
+  touch-action: pan-y;
 }
 
 .card__media {
@@ -968,6 +971,9 @@ legend {
   overflow: hidden;
   background: #0d0d10;
   cursor: pointer;
+  /* Кнопка имеет глобальный touch-action: manipulation — для свайпа фото
+     нужно разрешить только вертикальную прокрутку */
+  touch-action: pan-y;
 }
 
 .card__media img {
@@ -2417,11 +2423,19 @@ legend {
 
 .modal__close {
   position: absolute;
+  /* Строго внутри угла карточки — без отрицательных координат,
+     иначе на iPhone кнопка уходит за край экрана */
   top: 12px;
   right: 12px;
-  z-index: 2;
-  background: rgba(9, 9, 11, 0.7);
+  z-index: 50;
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  background: rgba(20, 20, 23, 0.85);
+  color: var(--color-text);
   backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 .modal__media {
@@ -3871,6 +3885,123 @@ legend {
   }
 
   /* ------------------------------------------------------------------------
+     МОДАЛЬНОЕ ОКНО ТОВАРА НА ТЕЛЕФОНЕ
+     Окно не выходит за края экрана: отступ 12px по бокам и снизу,
+     высота ограничена динамическими единицами (с учётом адресной
+     строки Safari), содержимое прокручивается внутри.
+     ------------------------------------------------------------------------ */
+  .modal--product,
+  #productModal {
+    padding: 12px;
+    align-items: center;
+  }
+
+  #productModal .modal__dialog {
+    width: calc(100% - 24px);
+    max-width: 100%;
+    margin: 12px auto;
+    max-height: 90dvh;
+    /* Прокручивается содержимое внутри, а не сама карточка —
+       так абсолютный крестик остаётся приклеенным к углу */
+    overflow: hidden;
+    /* На телефоне фото и текст идут друг под другом:
+       две строки по содержимому, а не одна фиксированная */
+    grid-template-rows: auto auto;
+    align-content: start;
+    border-radius: var(--radius-lg);
+  }
+
+  /* ------------------------------------------------------------------------
+     ЛЕВАЯ КОЛОНКА (ФОТО + МИНИАТЮРЫ) НА ТЕЛЕФОНЕ
+     На десктопе медиа-колонка растянута на всю высоту диалога
+     (height: 100%), а контент прокручивается рядом. На телефоне колонки
+     стоят друг под другом, и фиксированная высота заставляла блок
+     миниатюр вылезать за свои границы и наезжать на название с ценой.
+     Возвращаем всё в обычный поток: высота по содержимому.
+     ------------------------------------------------------------------------ */
+  #productModal .modal__media {
+    flex: none;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  #productModal .modal__media-inner {
+    height: auto !important;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  /* Галерея: квадратное фото, сразу под ним миниатюры — оба в потоке */
+  #productModal .gallery {
+    flex: none;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  #productModal .gallery img,
+  #modalImage {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 1 / 1;
+    max-height: 360px;
+    object-fit: cover;
+  }
+
+  /* Миниатюры — обычный поток, ниже фото и выше текста */
+  #productModal .gallery-thumbs,
+  #galleryThumbs {
+    position: static !important;
+    height: auto;
+    max-height: none;
+    margin-top: 10px;
+    margin-bottom: 16px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  /* Правая колонка: название, цена и описание начинаются строго
+     ниже миниатюр, без наложения */
+  #productModal .modal__content {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    clear: both;
+  }
+
+  /* Фолбэк для браузеров без dvh */
+  @supports not (height: 100dvh) {
+    #productModal .modal__dialog {
+      max-height: 90vh;
+    }
+  }
+
+  /* Крестик — строго внутри правого верхнего угла, поверх фото и контента */
+  #productModal .modal__close {
+    /* absolute внутри .modal__dialog (у него position: relative):
+       кнопка привязана к углу карточки и никогда не выходит за её края.
+       Координаты строго положительные — без right/top в минусе,
+       из-за которых крестик уезжал за экран на iPhone. */
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 50;
+    width: 36px;
+    height: 36px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 50%;
+    background: rgba(20, 20, 23, 0.85);
+  }
+
+  /* ------------------------------------------------------------------------
      iOS НЕ ПРИБЛИЖАЕТ ЭКРАН, ЕСЛИ ШРИФТ В ПОЛЕ >= 16px.
      Срабатывает автозум при фокусе на input/select/textarea с font-size
      меньше 16px. Ставим ровно 16px для всех полей магазина:
@@ -4023,6 +4154,21 @@ legend {
     width: 100%;
     max-height: 92vh;
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  /* Окно товара — исключение: с отступами и скруглением со всех сторон,
+     иначе крестик прижимается к самому краю экрана iPhone */
+  .modal--product,
+  #productModal {
+    padding: 12px;
+    align-items: center;
+  }
+
+  #productModal .modal__dialog {
+    width: calc(100% - 24px);
+    margin: 12px auto;
+    max-height: 90dvh;
+    border-radius: var(--radius-lg);
   }
 
   .modal__content {
