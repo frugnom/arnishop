@@ -2986,6 +2986,10 @@ function handleGridClick(event) {
 /* Единый наблюдатель для появления элементов при прокрутке. */
 let revealObserver = null;
 
+/* Шаг каскада и жёсткий предел задержки: 0 / 50 / 100 мс — не больше. */
+const REVEAL_STAGGER_MS = 50;
+const REVEAL_MAX_DELAY_MS = 100;
+
 /* Пользователь попросил уменьшить анимацию — уважаем настройку системы. */
 const prefersReducedMotion =
   typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -2998,6 +3002,12 @@ const prefersReducedMotion =
  * Наблюдатель работает постоянно: класс видимости добавляется при входе
  * элемента в экран и снимается при выходе. Поэтому блоки плавно появляются
  * при каждом прокрутке — и вниз, и вверх.
+ *
+ * Пороги подобраны так, чтобы убрать дёргание на границе экрана:
+ *  • показ — только когда элемент показан хотя бы на 12%;
+ *  • скрытие — только когда он покинул экран полностью.
+ * Между этими состояниями есть «мёртвая зона»: если элемент чуть-чуть
+ * выглянул из-за края, он не начинает мигать туда-обратно.
  */
 function initReveal() {
   if (prefersReducedMotion || !("IntersectionObserver" in window)) return;
@@ -3007,8 +3017,17 @@ function initReveal() {
       entries.forEach((entry) => {
         const node = entry.target;
 
-        if (entry.isIntersecting) {
-          /* Элемент в экране — проявляем */
+        /* Полностью ушёл за пределы экрана — скрываем.
+           Проверяем не только isIntersecting, но и intersectionRatio:
+           на границе браузер иногда отдаёт пересечение толщиной в пиксель. */
+        if (!entry.isIntersecting || entry.intersectionRatio === 0) {
+          node.classList.remove("is-visible");
+          node.classList.remove("is-revealed");
+          return;
+        }
+
+        /* Элемент в экране и показан достаточно (>= 12%) — проявляем */
+        if (entry.intersectionRatio >= 0.12) {
           node.classList.add("is-visible");
           /* Совместимость: старый класс тоже держим, чтобы не сломать
              стили, где ещё используется .is-revealed */
@@ -3018,21 +3037,16 @@ function initReveal() {
              убираем его, если он вообще есть. Собственная анимация
              теперь на свойстве translate, так что transform свободен. */
           if (node.style.transform) node.style.removeProperty("transform");
-        } else {
-          /* Ушёл за пределы экрана — прячем, чтобы при возврате
-             он проявился заново.
-             Нижняя часть экрана имеет запас rootMargin, поэтому элемент
-             не мигает на самой границе. */
-          node.classList.remove("is-visible");
-          node.classList.remove("is-revealed");
         }
+        /* Между 0 и 12% — ничего не меняем: элемент уже виденный остаётся
+           видимым, скрытый остаётся скрытым. Это и есть «мёртвая зона». */
       });
     },
     {
-      /* Небольшой отступ снизу: блок проявляется чуть раньше края,
-         не мигая на границе, и прячется уже за ним. */
-      rootMargin: "0px 0px -30px 0px",
-      threshold: 0.08,
+      /* Без отступов: границы экрана считаем точно, а защиту от мигания
+         обеспечивают пороги показа/скрытия. */
+      rootMargin: "0px",
+      threshold: [0, 0.12],
     }
   );
 }
@@ -3052,7 +3066,8 @@ function prepareReveal(node, index = 0, stepMs = 60) {
      при перерисовке сетки он мигнёт и проиграет анимацию заново. */
   if (node.classList.contains("reveal-init")) return;
 
-  const delay = index * stepMs;
+  /* Ограничиваем задержку 100 мс, чтобы длинные списки не «тормозили» */
+  const delay = Math.min(Math.max(0, index) * stepMs, REVEAL_MAX_DELAY_MS);
   node.style.setProperty("--reveal-delay", `${delay}ms`);
   node.dataset.revealDelay = String(delay);
   node.classList.add("reveal-init");
@@ -3060,27 +3075,19 @@ function prepareReveal(node, index = 0, stepMs = 60) {
 }
 
 /**
- * Анимирует появление карточек в сетке с каскадом по колонкам.
+ * Анимирует появление карточек в сетке с коротким каскадом.
+ * Задержка ограничена тремя ступенями (0 / 50 / 100 мс) по индексу в ряду:
+ * длинные очереди заставляли карточки «зависать» в ожидании своей
+ * turn и выглядели как дёргание при быстрой прокрутке.
+ *
  * Вызывается после каждой перерисовки сетки (фильтры, поиск).
  */
 function revealGridItems(grid) {
   if (!grid || !revealObserver) return;
 
-  const columns = getGridColumns(grid);
-
   Array.from(grid.children).forEach((node, index) => {
-    /* Задержка внутри ряда, а не по всей длине списка —
-       иначе нижние ряды «тормозят» слишком сильно. */
-    const delayIndex = index % Math.max(1, columns);
-    prepareReveal(node, delayIndex, 70);
+    prepareReveal(node, index % 3, REVEAL_STAGGER_MS);
   });
-}
-
-/** Сколько колонок сейчас у сетки (читаем из вычисленного стиля). */
-function getGridColumns(grid) {
-  const template = window.getComputedStyle(grid).gridTemplateColumns;
-  if (!template || template === "none") return 1;
-  return template.trim().split(/\s+/).length;
 }
 
 /**
@@ -3093,7 +3100,9 @@ function initSectionReveal() {
   /* Ряды однотипных карточек — с каскадом внутри ряда */
   [".info__grid", ".support", ".strip__inner"].forEach((selector) => {
     $$(selector).forEach((group) => {
-      Array.from(group.children).forEach((node, index) => prepareReveal(node, index, 70));
+      Array.from(group.children).forEach((node, index) =>
+        prepareReveal(node, index % 3, REVEAL_STAGGER_MS)
+      );
     });
   });
 
