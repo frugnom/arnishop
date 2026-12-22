@@ -1876,6 +1876,32 @@ legend {
   margin-top: 16px;
 }
 
+/* Кнопка «Написать менеджеру в Telegram» на экране подтверждения:
+   светлый бирюзовый фон с тёмным текстом — максимум контраста и чёткая
+   читаемость надписи. Стиль ограничен экраном успеха, чтобы не менять
+   остальные кнопки Telegram на сайте. */
+.order-success__actions #orderTelegramBtn {
+  background: #7fe3e0;
+  border-color: #7fe3e0;
+  color: #09090b;
+  font-weight: 700;
+}
+
+.order-success__actions #orderTelegramBtn .icon {
+  color: #09090b;
+}
+
+.order-success__actions #orderTelegramBtn:hover {
+  background: #a5efec;
+  border-color: #a5efec;
+  color: #09090b;
+}
+
+.order-success__actions #orderTelegramBtn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
 /* --------------------------- МОДАЛЬНОЕ ОКНО ----------------------------- */
 .modal {
   position: fixed;

@@ -30,6 +30,8 @@ import {
   fillLegalTemplate,
   TG_BOT_TOKEN,
   TG_CHAT_ID,
+  TG_API_BASE,
+  WEB3FORMS_KEY,
 } from "./products.js";
 
 /* ============================================================================
@@ -951,17 +953,19 @@ function formatDeliveryAddress(customer, option) {
 }
 
 /**
- * Собирает аккуратно структурированный текст заказа для Telegram.
+ * Собирает структурированный текст заказа для письма (Web3Forms).
  * Структура: состав заказа → итоги → доставка → получатель → комментарий.
+ * Работает по снимку заказа, поэтому не зависит от состояния корзины,
+ * которая очищается сразу после оформления.
+ *
+ * @param {object} order — снимок заказа (см. createOrderSnapshot)
  */
-function buildOrderMessage() {
-  const totals = calculateTotals();
-  const option = getSelectedDelivery();
-  const customer = readCustomerForm();
-
+function buildOrderMessageText(order) {
+  const { totals, option, customer, number } = order;
   const lines = [];
 
   lines.push("🛍 ЗАКАЗ В ARNISHOP");
+  lines.push(`Номер заказа: ${number}`);
   lines.push("");
 
   /* --- Состав заказа --- */
@@ -977,9 +981,9 @@ function buildOrderMessage() {
   lines.push("💰 ИТОГИ");
   lines.push(`Товары: ${formatPrice(totals.subtotal)}`);
 
-  if (activePromo && totals.discount > 0) {
-    const percent = Math.round(activePromo.discount * 100);
-    lines.push(`Промокод ${activePromo.code} (−${percent}%): −${formatPrice(totals.discount)}`);
+  if (order.promo && totals.discount > 0) {
+    const percent = Math.round(order.promo.discount * 100);
+    lines.push(`Промокод ${order.promo.code} (−${percent}%): −${formatPrice(totals.discount)}`);
   } else {
     lines.push("Промокод: не применён");
   }
@@ -992,7 +996,7 @@ function buildOrderMessage() {
   /* --- Доставка --- */
   lines.push("🚚 ДОСТАВКА");
   lines.push(`Способ: ${option ? option.label : "—"}`);
-  lines.push(`Адрес: ${formatDeliveryAddress(customer, option)}`);
+  lines.push(`Адрес: ${order.address || "—"}`);
   lines.push("");
 
   /* --- Получатель --- */
@@ -1083,7 +1087,10 @@ function sendOrderToTelegram() {
 
   if (!ensureFormValid()) return;
 
-  const url = buildTelegramLink(buildOrderMessage());
+  /* Кнопка в корзине открывает уже заполненное сообщение в чате продавца —
+     дубль на случай, если фоновые каналы заблокированы у покупателя. */
+  const order = createOrderSnapshot(generateOrderNumber());
+  const url = buildTelegramLink(buildOrderMessageText(order));
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
@@ -1109,12 +1116,25 @@ function createOrderSnapshot(number) {
 }
 
 /**
- * Отправляет заказ в Telegram через Bot API.
- * Возвращает { ok, error } — экран успеха показывается в любом случае,
- * чтобы покупатель не оставался без подтверждения при сбое сети.
+ * Читает JSON-ответ, не падая на пустом или невалидном теле
+ * (например, HTML-странице ошибки от прокси).
  */
-async function sendOrderToBot(order) {
-  const url = `https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage`;
+async function readJsonSafe(response) {
+  try {
+    return await response.json();
+  } catch (error) {
+    return null;
+  }
+}
+
+/**
+ * Канал 1 — Telegram через Cloudflare Worker.
+ * Воркер проксирует запрос в Telegram Bot API, поэтому заказы доходят
+ * из России без VPN.
+ * Возвращает { channel, ok, error } — никогда не бросает исключений.
+ */
+async function deliverOrderToTelegram(order) {
+  const url = `${TG_API_BASE}/bot${TG_BOT_TOKEN}/sendMessage`;
   const text = buildOrderMessageHtml(order);
 
   try {
@@ -1129,26 +1149,84 @@ async function sendOrderToBot(order) {
       }),
     });
 
-    let data = null;
-    try {
-      data = await response.json();
-    } catch (parseError) {
-      data = null;
-    }
+    const data = await readJsonSafe(response);
 
     if (!response.ok || !data || data.ok !== true) {
       const description = data && data.description ? data.description : `HTTP ${response.status}`;
-      return { ok: false, error: description };
+      return { channel: "telegram", ok: false, error: description };
     }
 
-    return { ok: true, error: null };
+    return { channel: "telegram", ok: true, error: null };
   } catch (networkError) {
-    return { ok: false, error: networkError?.message || "Ошибка сети" };
+    return { channel: "telegram", ok: false, error: networkError?.message || "Ошибка сети" };
   }
 }
 
+/**
+ * Канал 2 — почта через Web3Forms.
+ * Работает без VPN и не зависит от доступности Telegram.
+ * Возвращает { channel, ok, error } — никогда не бросает исключений.
+ */
+async function deliverOrderToEmail(order) {
+  const url = "https://api.web3forms.com/submit";
+  const plainText = buildOrderMessageText(order);
+
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        access_key: WEB3FORMS_KEY,
+        subject: `Новый заказ ARNISHOP #${order.number}`,
+        from_name: "ARNISHOP",
+        message: plainText,
+      }),
+    });
+
+    const data = await readJsonSafe(response);
+
+    /* Web3Forms отвечает { success: true } только при реальной доставке
+       письма. Проверяем и HTTP-статус, и само поле. */
+    if (!response.ok || !data || data.success !== true) {
+      const description = data && data.message ? data.message : `HTTP ${response.status}`;
+      return { channel: "email", ok: false, error: description };
+    }
+
+    return { channel: "email", ok: true, error: null };
+  } catch (networkError) {
+    return { channel: "email", ok: false, error: networkError?.message || "Ошибка сети" };
+  }
+}
+
+/**
+ * Отправляет заказ в оба канала параллельно.
+ * Заказ считается доставленным, если сработал хотя бы один канал:
+ * так он не потеряется при блокировке Telegram в РФ или сбое почты.
+ *
+ * Возвращает { ok, channels, errors }.
+ */
+async function deliverOrder(order) {
+  const results = await Promise.allSettled([deliverOrderToTelegram(order), deliverOrderToEmail(order)]);
+
+  const channels = results.map((result, index) => {
+    const name = index === 0 ? "telegram" : "email";
+    if (result.status === "fulfilled") return result.value;
+    /* Подстраховка: функция канала сама ловит ошибки, но если что-то
+       выбросило исключение раньше — считаем канал неудачным. */
+    return { channel: name, ok: false, error: result.reason?.message || "Неизвестная ошибка" };
+  });
+
+  const ok = channels.some((channel) => channel.ok);
+  const errors = channels.filter((channel) => !channel.ok).map((channel) => `${channel.channel}: ${channel.error}`);
+
+  return { ok, channels, errors };
+}
+
 /** Показывает экран успешного заказа. */
-function showOrderSuccess(order, botResult) {
+function showOrderSuccess(order, delivery) {
   const totals = order.totals;
   const customer = order.customer;
 
@@ -1159,7 +1237,8 @@ function showOrderSuccess(order, botResult) {
     address: order.address,
     customer: customer.name,
     createdAt: order.createdAt,
-    deliveredToBot: Boolean(botResult && botResult.ok),
+    delivered: Boolean(delivery && delivery.ok),
+    deliveredChannels: delivery && delivery.ok ? delivery.channels.filter((c) => c.ok).map((c) => c.channel) : [],
   });
 
   const numberNode = $("#orderNumber");
@@ -1184,16 +1263,17 @@ function showOrderSuccess(order, botResult) {
     tgBtn.setAttribute("href", buildTelegramLink(managerText));
   }
 
-  /* Сообщение о том, дошёл ли заказ до бота */
+  /* Статус доставки заказа. Красное предупреждение — только если
+     не сработал ни один канал. */
   const statusNode = $("#orderBotStatus");
   if (statusNode) {
-    if (botResult && botResult.ok) {
+    if (delivery && delivery.ok) {
       statusNode.textContent = "Заказ отправлен. Мы свяжемся с вами в течение рабочего дня.";
       statusNode.className = "order-success__status is-ok";
     } else {
       statusNode.textContent =
-        "Заказ сохранён, но уведомление менеджеру не ушло — напишите ему в Telegram, " +
-        "чтобы ускорить обработку.";
+        "Заказ сохранён, но уведомление не ушло — напишите менеджеру в Telegram, " +
+        "чтобы ускорить обработку. Пожалуйста, не оформляйте заказ повторно.";
       statusNode.className = "order-success__status is-warn";
     }
   }
@@ -1263,7 +1343,8 @@ async function submitOrder(button) {
   try {
     /* Снимок фиксируем ДО очистки корзины */
     const order = createOrderSnapshot(generateOrderNumber());
-    result = await sendOrderToBot(order);
+    /* Оба канала (Telegram и почта) запускаются параллельно */
+    result = await deliverOrder(order);
     showOrderSuccess(order, result);
   } finally {
     /* Возвращаем кнопку в исходное состояние и снимаем блокировку */
