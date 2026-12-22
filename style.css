@@ -858,28 +858,65 @@ legend {
 
 /* ------------------------------ КАРТОЧКА --------------------------------- */
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
-  /* Премиальная кривая: быстро стартует и мягко тормозит в конце */
+  /* Единая кривая для движения и тени — «выплывание вперёд» */
   transition:
-    border-color 0.4s var(--ease-out-premium),
-    transform 0.4s var(--ease-out-premium),
-    box-shadow 0.4s var(--ease-out-premium);
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.38s ease;
   will-change: transform;
-}
-
-.card:hover {
-  border-color: var(--color-border-hover);
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-md);
 }
 
 .card:focus-within {
   border-color: var(--color-border-hover);
+}
+
+/* ---------------------------------------------------------------------------
+   Эффект «карточка выплывает на пользователя».
+   Только для устройств с мышью: на тач-экранах :hover «залипает» после
+   тапа, и карточка оставалась бы увеличенной во время прокрутки.
+   ------------------------------------------------------------------------- */
+@media (hover: hover) and (pointer: fine) {
+  .card:hover,
+  .card:focus-within {
+    /* z-index поднимает карточку над соседними рамками — она выглядит объёмной */
+    position: relative;
+    z-index: 10;
+    transform: translateY(-8px) scale(1.03);
+    border-color: rgba(255, 255, 255, 0.25);
+    /* Глубокая тень снизу + лёгкое холодное свечение по контуру */
+    box-shadow:
+      0 22px 44px -12px rgba(0, 0, 0, 0.85),
+      0 0 24px rgba(255, 255, 255, 0.06);
+  }
+
+  /* Класс ставит JS (pointerover) — дублирует :hover и страхует случаи,
+     когда встроенный hover не срабатывает (фокус с клавиатуры, тачпады). */
+  .card.is-hovered {
+    z-index: 10;
+    transform: translateY(-8px) scale(1.03);
+    border-color: rgba(255, 255, 255, 0.25);
+    box-shadow:
+      0 22px 44px -12px rgba(0, 0, 0, 0.85),
+      0 0 24px rgba(255, 255, 255, 0.06);
+  }
+
+  .card.is-hovered .card__media img {
+    transform: scale(1.06);
+  }
+
+  /* Мягкий тактильный отклик при нажатии.
+     Идёт последним, чтобы перебивать и :hover, и .is-hovered. */
+  .card:hover:active,
+  .card.is-hovered:active {
+    transform: translateY(-2px) scale(0.99);
+  }
 }
 
 .card__media {
@@ -901,8 +938,11 @@ legend {
   will-change: transform;
 }
 
-.card:hover .card__media img {
-  transform: scale(1.04);
+@media (hover: hover) and (pointer: fine) {
+  .card:hover .card__media img,
+  .card:focus-within .card__media img {
+    transform: scale(1.06);
+  }
 }
 
 /* Бейдж «Хит» / «Новинка» */
@@ -1749,10 +1789,42 @@ legend {
   font-size: var(--fs-xs);
 }
 
+/* Цена и срок доставки в правой части кнопки выбора:
+   сверху сумма, снизу срок — например «550 р.» / «7–10 дн.» */
 .delivery-option__price {
-  font-size: var(--fs-sm);
-  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
   white-space: nowrap;
+  text-align: right;
+}
+
+.delivery-option__amount {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.delivery-option__amount.is-free {
+  color: var(--color-success);
+}
+
+.delivery-option__days {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+
+/* Подсказка под полем (например, автоопределённый город) */
+.field__hint {
+  color: #6b7280;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+.field__hint:empty {
+  display: none;
 }
 
 /* Промокод */
@@ -1831,6 +1903,19 @@ legend {
   color: var(--color-text);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+
+/* Строка с регионом и сроком доставки под «Доставка» */
+.totals__hint {
+  margin-top: -4px;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+/* Сколько не хватает до бесплатной доставки */
+.totals__hint--free {
+  color: var(--color-success);
 }
 
 .totals__row--discount dd,
@@ -2500,13 +2585,18 @@ legend {
     transform: none !important;
   }
 
-  /* Никаких сдвигов карточек и зума картинок */
-  .card:hover {
-    transform: none;
+  /* Никаких сдвигов карточек и зума картинок (важно перебить
+     усиленный hover-эффект из @media (hover: hover)) */
+  .card:hover,
+  .card:active,
+  .card:focus-within {
+    transform: none !important;
   }
 
-  .card:hover .card__media img {
-    transform: none;
+  .card:hover .card__media img,
+  .card:active .card__media img,
+  .card:focus-within .card__media img {
+    transform: none !important;
   }
 }
 
@@ -2517,14 +2607,17 @@ legend {
    после тапа, либо лишний раз вызывают перерисовку слоёв.
    ========================================================================== */
 @media (hover: none) {
-  /* Карточки не «прыгают» под пальцем */
-  .card:hover {
+  /* Карточки не «прыгают» и не залипают увеличенными под пальцем */
+  .card:hover,
+  .card:active {
     transform: none;
     border-color: var(--color-border);
     box-shadow: none;
+    z-index: auto;
   }
 
-  .card:hover .card__media img {
+  .card:hover .card__media img,
+  .card:active .card__media img {
     transform: none;
   }
 

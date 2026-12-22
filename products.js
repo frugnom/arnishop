@@ -89,18 +89,19 @@ export const PROMO_CODES = [
 
 /* ============================================================================
    ВАРИАНТЫ ДОСТАВКИ
-   price — стоимость доставки, если она не бесплатна по условиям freeFrom.
+   price — базовая стоимость (используется только как запасное значение,
+   реальная цена считается по зоне из DELIVERY_RATES).
    needsAddress — показывать ли блок адреса доставки в форме заказа.
    indexRequired — обязателен ли почтовый индекс для этого способа.
    addressLabel  — подпись поля адреса (у СДЭК это адрес пункта выдачи).
+   keyword — слово для подсветки адреса самовывоза.
    ========================================================================== */
 export const DELIVERY_OPTIONS = [
   {
     id: "cdek",
     label: "СДЭК",
-    hint: "Пункт выдачи, 2–4 дня",
+    hint: "Пункт выдачи",
     price: 290,
-    freeFrom: 5000,
     needsAddress: true,
     indexRequired: false,
     addressLabel: "Адрес пункта выдачи СДЭК",
@@ -109,7 +110,7 @@ export const DELIVERY_OPTIONS = [
   {
     id: "post",
     label: "Почта России",
-    hint: "По всей стране, 3–7 дней",
+    hint: "Доставка до отделения",
     price: 190,
     needsAddress: true,
     indexRequired: true,
@@ -128,6 +129,90 @@ export const DELIVERY_OPTIONS = [
     pickupAddress: "г. Владивосток, ул. Жигура, 44",
   },
 ];
+
+/* ============================================================================
+   ТАРИФЫ ДОСТАВКИ
+   ----------------------------------------------------------------------------
+   Отправка идёт из г. Владивосток, поэтому стоимость и срок зависят от
+   региона покупателя. Зона определяется по названию города или по индексу:
+   сначала пробуем город (он точнее), затем индекс.
+
+   Тарифы заданы отдельно для СДЭК и Почты России.
+   days — срок доставки в рабочих днях (используется в подписи и сообщениях).
+   ========================================================================== */
+
+/* Порог бесплатной доставки СДЭК и Почтой России (до ПВЗ). */
+export const FREE_DELIVERY_FROM = 6000;
+
+/* Надбавка за вес/объём при заказе от 3 единиц товара. */
+export const HEAVY_ORDER_FEE = 100;
+export const HEAVY_ORDER_UNITS = 3; /* «больше 2 единиц» = от 3 и выше */
+
+/* Город, по которому определяется зона, если покупатель ничего не ввёл. */
+export const DEFAULT_CITY = "Владивосток";
+
+/**
+ * Зоны доставки.
+ * cities — названия городов (в нижнем регистре, без «г.» и дефисов-пробелов).
+ * indexPrefixes — начало 6-значного индекса, заданное диапазонами [от, до].
+ */
+export const DELIVERY_RATES = [
+  {
+    id: "primorye",
+    title: "Владивосток и Приморский край",
+    cities: ["владивосток", "уссурийск", "находка", "артем", "артём"],
+    /* 690–692 покрывает 690000–692999 */
+    indexPrefixes: [["690", "692"]],
+    cdek: { price: 290, days: "1–2" },
+    post: { price: 250, days: "2–4" },
+  },
+  {
+    id: "fareast",
+    title: "Дальний Восток",
+    cities: [
+      "хабаровск",
+      "благовещенск",
+      "южносахалинск",
+      "петропавловсккамчатский",
+      "якутск",
+      "магадан",
+    ],
+    /* 670–689 и 693–694 */
+    indexPrefixes: [["670", "689"], ["693", "694"]],
+    cdek: { price: 350, days: "2–4" },
+    post: { price: 310, days: "4–7" },
+  },
+  {
+    id: "siberia",
+    title: "Сибирь и Урал",
+    cities: ["новосибирск", "красноярск", "иркутск", "омск", "екатеринбург", "челябинск", "тюмень"],
+    /* 600–669 */
+    indexPrefixes: [["600", "669"]],
+    cdek: { price: 450, days: "5–7" },
+    post: { price: 390, days: "7–11" },
+  },
+  {
+    id: "center",
+    title: "Центральная Россия, Юг и остальные регионы",
+    cities: [
+      "москва",
+      "санктпетербург",
+      "петербург",
+      "краснодар",
+      "казань",
+      "нижнийновгород",
+      "ростовнадону",
+      "самара",
+    ],
+    /* 100–399 — Европейская часть России */
+    indexPrefixes: [["100", "399"]],
+    cdek: { price: 550, days: "7–10" },
+    post: { price: 470, days: "10–14" },
+  },
+];
+
+/* Зона, которая используется, если город и индекс не распознаны. */
+export const FALLBACK_ZONE_ID = "center";
 
 /* ============================================================================
    РЕКВИЗИТЫ ПРОДАВЦА
@@ -520,17 +605,141 @@ export function findPromoCode(code) {
   return PROMO_CODES.find((promo) => promo.code === normalized) || null;
 }
 
-/* Стоимость доставки с учётом бесплатной доставки от порога. */
-export function getDeliveryPrice(optionId, itemsSubtotal) {
-  const option = DELIVERY_OPTIONS.find((item) => item.id === optionId) || DELIVERY_OPTIONS[0];
-  if (!option) return 0;
-  if (option.freeFrom && itemsSubtotal >= option.freeFrom) return 0;
-  return option.price;
-}
-
 /* Опция доставки по id; при неизвестном id — первая доступная. */
 export function getDeliveryOption(optionId) {
   return DELIVERY_OPTIONS.find((item) => item.id === optionId) || DELIVERY_OPTIONS[0] || null;
+}
+
+/* ============================================================================
+   РАСЧЁТ ДОСТАВКИ ПО ЗОНАМ
+   ========================================================================== */
+
+/**
+ * Приводит название города к виду для сравнения:
+ * убирает «г.», регистр, пробелы, дефисы, точки и скобки.
+ * «г. Петропавловск-Камчатский» -> «петропавловсккамчатский»
+ */
+export function normalizeCity(value) {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/\bг\.?/g, "")
+    .replace(/[^a-zа-яё0-9]/gi, "")
+    .trim();
+}
+
+/** Проверяет, попадают ли первые три цифры индекса в диапазон [from, to]. */
+function indexInRange(prefix, range) {
+  const [from, to] = range;
+  const value = Number(prefix);
+  if (!Number.isFinite(value)) return false;
+  return value >= Number(from) && value <= Number(to);
+}
+
+/**
+ * Определяет зону доставки по городу или индексу.
+ * Сначала ищем совпадение по городу, затем — по первым трём цифрам индекса.
+ * Возвращает зону из DELIVERY_RATES (никогда не null).
+ */
+export function getDeliveryZone(city, index) {
+  const normalizedCity = normalizeCity(city);
+  const digits = String(index || "").replace(/\D/g, "");
+
+  if (normalizedCity) {
+    /* 1) Точное совпадение названия города */
+    const exact = DELIVERY_RATES.find((zone) => zone.cities.some((name) => normalizedCity === name));
+    if (exact) return exact;
+
+    /* 2) Город как часть ввода: «Владивосток, Приморский край» */
+    const partial = DELIVERY_RATES.find((zone) =>
+      zone.cities.some((name) => normalizedCity.length >= 4 && normalizedCity.includes(name))
+    );
+    if (partial) return partial;
+  }
+
+  /* 3) Индекс: первые три цифры */
+  if (digits.length >= 3) {
+    const prefix = digits.slice(0, 3);
+    const byIndex = DELIVERY_RATES.find((zone) =>
+      zone.indexPrefixes.some((range) => indexInRange(prefix, range))
+    );
+    if (byIndex) return byIndex;
+  }
+
+  /* 4) Ничего не распознали — самый дальний тариф */
+  return DELIVERY_RATES.find((zone) => zone.id === FALLBACK_ZONE_ID) || DELIVERY_RATES[DELIVERY_RATES.length - 1];
+}
+
+/**
+ * Считает стоимость и срок доставки.
+ *
+ * Правила:
+ *  • цена берётся из тарифа зоны для выбранного перевозчика;
+ *  • при заказе от FREE_DELIVERY_FROM доставка СДЭК/Почтой — бесплатно;
+ *  • от HEAVY_ORDER_UNITS единиц добавляется HEAVY_ORDER_FEE за вес/объём,
+ *    но только если сумма заказа меньше порога бесплатной доставки.
+ *
+ * @param {string} optionId — 'cdek' | 'post' | 'pickup'
+ * @param {number} itemsSubtotal — сумма товаров после скидки
+ * @param {number} unitsCount — общее количество единиц товара
+ * @param {string} city — город покупателя
+ * @param {string} index — почтовый индекс (может быть пустым)
+ */
+export function calculateDelivery(optionId, itemsSubtotal, unitsCount, city, index) {
+  const option = getDeliveryOption(optionId);
+  const zone = getDeliveryZone(city, index);
+  const subtotal = Number(itemsSubtotal) || 0;
+  const units = Number(unitsCount) || 0;
+
+  /* Самовывоз всегда бесплатный и не зависит от региона */
+  if (!option || option.id === "pickup") {
+    return {
+      option,
+      zone,
+      price: 0,
+      days: "сегодня",
+      isFree: true,
+      freeReason: "pickup",
+      heavyFee: 0,
+      basePrice: 0,
+    };
+  }
+
+  const rate = zone[option.id] || zone.cdek;
+  const isFree = subtotal >= FREE_DELIVERY_FROM && subtotal > 0;
+
+  if (isFree) {
+    return {
+      option,
+      zone,
+      price: 0,
+      days: rate.days,
+      isFree: true,
+      freeReason: "threshold",
+      heavyFee: 0,
+      basePrice: rate.price,
+    };
+  }
+
+  const heavyFee = units >= HEAVY_ORDER_UNITS ? HEAVY_ORDER_FEE : 0;
+
+  return {
+    option,
+    zone,
+    price: rate.price + heavyFee,
+    days: rate.days,
+    isFree: false,
+    freeReason: null,
+    heavyFee,
+    basePrice: rate.price,
+  };
+}
+
+/**
+ * Совместимая обёртка — возвращает только цену.
+ * Если город не передан, считается по городу по умолчанию (Владивосток).
+ */
+export function getDeliveryPrice(optionId, itemsSubtotal, unitsCount = 0, city = DEFAULT_CITY, index = "") {
+  return calculateDelivery(optionId, itemsSubtotal, unitsCount, city, index).price;
 }
 
 /* ============================================================================

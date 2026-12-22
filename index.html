@@ -445,6 +445,7 @@
                   Город <span class="field__req" aria-hidden="true">*</span>
                 </label>
                 <input class="field__input" id="customerCity" name="city" type="text" placeholder="Владивосток" autocomplete="address-level2">
+                <p class="field__hint" id="geoHint" aria-live="polite"></p>
                 <p class="field__error" id="cityError" hidden></p>
               </div>
 
@@ -533,6 +534,8 @@
             <dt>Доставка</dt>
             <dd id="cartDelivery">0 р.</dd>
           </div>
+          <p class="totals__hint" id="cartDeliveryDays" hidden></p>
+          <p class="totals__hint totals__hint--free" id="freeDeliveryHint" hidden></p>
           <div class="totals__row totals__row--total">
             <dt>Итого</dt>
             <dd id="cartTotal">0 р.</dd>

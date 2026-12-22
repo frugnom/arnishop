@@ -22,8 +22,10 @@ import {
   formatPrice,
   findPromoCode,
   normalizePromoCode,
-  getDeliveryPrice,
   getDeliveryOption,
+  calculateDelivery,
+  FREE_DELIVERY_FROM,
+  DEFAULT_CITY,
   LEGAL_INFO,
   LEGAL_DOCUMENTS,
   getLegalDocument,
@@ -71,7 +73,30 @@ const state = {
   query: "",
   deliveryId: DELIVERY_OPTIONS[0] ? DELIVERY_OPTIONS[0].id : "",
   lastFocused: null,
+  /* Город, определённый по IP при загрузке. Пока null — считаем по Владивостоку. */
+  detectedCity: null,
+  cityWasDetected: false,
 };
+
+/* ============================================================================
+   ГОРОД ПОКУПАТЕЛЯ
+   ----------------------------------------------------------------------------
+   Город влияет на стоимость и срок доставки, поэтому он нужен и до того,
+   как покупатель откроет корзину. Берём его из поля ввода; если поле ещё
+   пустое — подставляем город, определённый по IP.
+   ========================================================================== */
+
+/** Город из поля «Город» или автоопределённый/дефолтный. */
+function getBuyerCity() {
+  const fromInput = ($("#customerCity")?.value || "").trim();
+  if (fromInput) return fromInput;
+  return state.detectedCity || DEFAULT_CITY;
+}
+
+/** Почтовый индекс из поля «Индекс» (может быть пустым). */
+function getBuyerIndex() {
+  return ($("#customerIndex")?.value || "").trim();
+}
 
 /* ============================================================================
    ХЕЛПЕРЫ DOM
@@ -244,7 +269,19 @@ function calculateTotals() {
   const discount = activePromo ? Math.round(subtotal * activePromo.discount) : 0;
   const discountedSubtotal = subtotal - discount;
 
-  const delivery = lines.length ? getDeliveryPrice(state.deliveryId, discountedSubtotal) : 0;
+  /* Стоимость и срок зависят от города/индекса покупателя и количества
+     единиц товара — считаем их тем же вызовом, что и интерфейс. */
+  const deliveryInfo = lines.length
+    ? calculateDelivery(
+        state.deliveryId,
+        discountedSubtotal,
+        itemsCount,
+        getBuyerCity(),
+        getBuyerIndex()
+      )
+    : null;
+
+  const delivery = deliveryInfo ? deliveryInfo.price : 0;
   const total = discountedSubtotal + delivery;
 
   return {
@@ -253,6 +290,8 @@ function calculateTotals() {
     subtotal,
     discount,
     delivery,
+    deliveryInfo,
+    discountedSubtotal,
     total,
   };
 }
@@ -403,6 +442,8 @@ function renderCatalog() {
 
   const products = getVisibleProducts();
 
+  /* Новые элементы создаются без hover-состояния — старые удаляются
+     вместе с replaceChildren, поэтому «залипнуть» нечему. */
   grid.replaceChildren(...products.map(createCard));
 
   /* Каскадное появление карточек: работает и при смене фильтра/поиска */
@@ -634,8 +675,34 @@ function renderCart() {
   };
 
   setText("#cartSubtotal", formatPrice(totals.subtotal));
-  setText("#cartDelivery", totals.delivery === 0 ? "Бесплатно" : formatPrice(totals.delivery));
+  setText(
+    "#cartDelivery",
+    totals.delivery === 0 ? "Бесплатно" : formatPrice(totals.delivery)
+  );
   setText("#cartTotal", formatPrice(totals.total));
+
+  /* Срок доставки рядом с суммой в итогах */
+  const deliveryDays = $("#cartDeliveryDays");
+  if (deliveryDays) {
+    const info = totals.deliveryInfo;
+    const isPickupOption = info && info.option && info.option.id === "pickup";
+    deliveryDays.textContent =
+      !info || isPickupOption ? "" : `${info.zone.title} · ${info.days} дн.`;
+    deliveryDays.hidden = !deliveryDays.textContent;
+  }
+
+  /* Плашка о бесплатной доставке от порога.
+     Показываем, сколько не хватает, чтобы покупатель видел выгоду. */
+  const freeHint = $("#freeDeliveryHint");
+  if (freeHint) {
+    const remaining = FREE_DELIVERY_FROM - totals.discountedSubtotal;
+    if (totals.lines.length === 0 || remaining <= 0) {
+      freeHint.hidden = true;
+    } else {
+      freeHint.hidden = false;
+      freeHint.textContent = `До бесплатной доставки — ${formatPrice(remaining)}`;
+    }
+  }
 
   const discountRow = $("#discountRow");
   if (discountRow) {
@@ -653,6 +720,10 @@ function renderCart() {
   /* Во время отправки кнопку не трогаем — иначе её можно нажать повторно */
   const submitBtn = $("#submitOrderBtn");
   if (submitBtn && !submitInFlight) submitBtn.disabled = isEmpty;
+
+  /* Пересчитываем цены и сроки в кнопках выбора доставки при каждом
+     изменении города, индекса или количества товаров. */
+  renderDeliveryOptions();
 }
 
 /* ============================================================================
@@ -716,14 +787,33 @@ function renderDeliveryOptions() {
   const container = $("#deliveryOptions");
   if (!container) return;
 
-  const subtotal = calculateTotals().subtotal;
+  const totals = calculateTotals();
+  const city = getBuyerCity();
+  const index = getBuyerIndex();
 
   container.replaceChildren(
     ...DELIVERY_OPTIONS.map((option) => {
-      const price = getDeliveryPrice(option.id, subtotal);
+      /* Считаем каждую опцию по её собственному тарифу,
+         а не только выбранную — иначе у невыбранной не будет цены. */
+      const calc = calculateDelivery(option.id, totals.discountedSubtotal, totals.itemsCount, city, index);
       const isChecked = option.id === state.deliveryId;
 
-      const priceText = price === 0 ? "Бесплатно" : formatPrice(price);
+      /* Сдвоенная цена и срок прямо в кнопке выбора:
+         «550 р. · 7–10 дн.» или «Бесплатно · 7–10 дн.» */
+      const priceText =
+        calc.option && calc.option.id === "pickup"
+          ? "Бесплатно"
+          : calc.isFree
+            ? "Бесплатно"
+            : formatPrice(calc.price);
+
+      const daysText = calc.option && calc.option.id === "pickup" ? "сегодня" : `${calc.days} дн.`;
+
+      /* Подсказка под названием: регион и пояснение бесплатной доставки */
+      const hintParts = [option.hint];
+      if (calc.option && calc.option.id !== "pickup") {
+        hintParts.push(calc.zone.title);
+      }
 
       const label = el("label", { class: "delivery-option" }, [
         el("input", {
@@ -734,9 +824,15 @@ function renderDeliveryOptions() {
         }),
         el("span", { class: "delivery-option__label" }, [
           el("strong", { text: option.label }),
-          el("small", { text: option.hint }),
+          el("small", { text: hintParts.join(" · ") }),
         ]),
-        el("span", { class: "delivery-option__price", text: priceText }),
+        el("span", { class: "delivery-option__price" }, [
+          el("span", {
+            class: `delivery-option__amount${calc.isFree ? " is-free" : ""}`,
+            text: priceText,
+          }),
+          el("span", { class: "delivery-option__days", text: daysText }),
+        ]),
       ]);
 
       return label;
@@ -1006,6 +1102,9 @@ function buildOrderMessageText(order) {
   /* --- Доставка --- */
   lines.push("🚚 ДОСТАВКА");
   lines.push(`Способ: ${option ? option.label : "—"}`);
+  if (order.deliveryZone) lines.push(`Регион: ${order.deliveryZone}`);
+  lines.push(`Стоимость доставки: ${deliveryText}`);
+  if (order.deliveryDays) lines.push(`Срок: ${order.deliveryDays} дн.`);
   lines.push(`Адрес: ${order.address || "—"}`);
   lines.push("");
 
@@ -1069,6 +1168,9 @@ function buildOrderMessageHtml(order) {
   /* --- Доставка --- */
   parts.push("🚚 <b>Доставка</b>");
   parts.push(`Способ: ${htmlValue(option ? option.label : "")}`);
+  if (order.deliveryZone) parts.push(`Регион: ${escapeHtml(order.deliveryZone)}`);
+  parts.push(`Стоимость доставки: ${deliveryText}`);
+  if (order.deliveryDays) parts.push(`Срок: ${escapeHtml(order.deliveryDays)} дн.`);
   parts.push(`Адрес: ${htmlValue(order.address)}`);
   parts.push("");
 
@@ -1121,6 +1223,12 @@ function createOrderSnapshot(number) {
     customer,
     promo: activePromo ? { ...activePromo } : null,
     address: formatDeliveryAddress(customer, option),
+    /* Рассчитанные стоимость и срок доставки — уходят в Telegram и на почту */
+    deliveryInfo: totals.deliveryInfo,
+    deliveryPrice: totals.delivery,
+    deliveryDays: totals.deliveryInfo ? totals.deliveryInfo.days : "",
+    deliveryZone: totals.deliveryInfo ? totals.deliveryInfo.zone.title : "",
+    unitsCount: totals.itemsCount,
     createdAt: new Date().toISOString(),
   };
 }
@@ -1619,6 +1727,14 @@ function openCart() {
   drawer.hidden = false;
   document.body.classList.add("is-locked");
 
+  /* При первом открытии корзины подстраховываемся: если город ещё
+     не определён (сайт открыли офлайн или запрос не успел), пробуем снова. */
+  if (!state.cityWasDetected && !($("#customerCity")?.value || "").trim()) {
+    initBuyerCity(false);
+  } else {
+    renderCart();
+  }
+
   requestAnimationFrame(() => {
     drawer.classList.add("is-open");
     drawer.querySelector("[data-close-cart].icon-btn")?.focus({ preventScroll: true });
@@ -2046,6 +2162,80 @@ function initSectionReveal() {
   if (footerInner) prepareReveal(footerInner, 0, 0);
 }
 
+/* ============================================================================
+   АВТООПРЕДЕЛЕНИЕ ГОРОДА ПО IP
+   ========================================================================== */
+
+/* Сколько ждём ответа геолокации, прежде чем считать по Владивостоку. */
+const GEO_TIMEOUT_MS = 4000;
+
+/**
+ * Запрашивает город пользователя у бесплатного сервиса ipwho.is.
+ * Никогда не бросает исключений и не задерживает интерфейс:
+ * при любой ошибке (офлайн, блокировка, таймаут) возвращает null,
+ * и расчёт идёт по DEFAULT_CITY (Владивосток).
+ *
+ * @returns {Promise<{city: string, region: string}|null>}
+ */
+async function detectCityByIp() {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), GEO_TIMEOUT_MS);
+
+  try {
+    const response = await fetch("https://ipwho.is/?lang=ru", {
+      signal: controller.signal,
+      headers: { Accept: "application/json" },
+    });
+
+    if (!response.ok) return null;
+
+    const data = await readJsonSafe(response);
+    if (!data || data.success === false) return null;
+
+    const city = String(data.city || "").trim();
+    const region = String(data.region || "").trim();
+    if (!city) return null;
+
+    return { city, region };
+  } catch (error) {
+    /* Таймаут или сетевая ошибка — тихо откатываемся на город по умолчанию */
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+/**
+ * Определяет город и подставляет его в поле «Город».
+ * Поле заполняется только если покупатель ещё ничего не ввёл сам —
+ * ручной ввод всегда в приоритете.
+ *
+ * @param {boolean} force — перезаписать поле (при открытии корзины, если пусто)
+ */
+async function initBuyerCity(force = false) {
+  const cityInput = $("#customerCity");
+
+  const detected = await detectCityByIp();
+  const city = detected ? detected.city : DEFAULT_CITY;
+
+  state.detectedCity = city;
+  state.cityWasDetected = Boolean(detected && detected.city);
+
+  if (cityInput && (force || !cityInput.value.trim())) {
+    cityInput.value = city;
+  }
+
+  /* Город мог повлиять на тарифы — пересчитываем корзину */
+  renderCart();
+
+  const hint = $("#geoHint");
+  if (hint) {
+    hint.textContent = detected
+      ? `Определён по IP: ${city}. Можно изменить.`
+      : `Не удалось определить город — по умолчанию ${DEFAULT_CITY}. Можно изменить.`;
+  }
+}
+
 /** Добавляет класс изменения шапки при прокрутке. */
 function initHeaderScroll() {
   const header = $("#header");
@@ -2086,6 +2276,63 @@ function pulseCartCount() {
 }
 
 /* ============================================================================
+   HOVER-ЭФФЕКТ КАРТОЧЕК ТОВАРОВ
+   ----------------------------------------------------------------------------
+   Сам подъём и тень заданы в CSS (@media (hover: hover)). JS добавляет только
+   то, что CSS сделать не может:
+   • класс .is-hovered — резервный сигнал, если :hover не сработал
+     (например, при навигации стрелками по фокусу);
+   • сброс «залипания» после перерисовки каталога или ухода курсора
+     за пределы окна;
+   • учитываем, что после смены фильтра элементы пересоздаются.
+   ========================================================================== */
+
+const canHover =
+  typeof window.matchMedia === "function" &&
+  window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+/** Снимает подсветку со всех карточек (например, при уходе со страницы). */
+function clearCardHover() {
+  $$(".card.is-hovered").forEach((card) => card.classList.remove("is-hovered"));
+}
+
+/** Включает hover-эффект карточек каталога. */
+function initCardHover() {
+  if (!canHover) return;
+
+  /* Делегирование: карточки пересоздаются при смене фильтра и поиске,
+     поэтому слушатели вешаем на контейнеры, а не на сами карточки. */
+  ["#productGrid", "#newGrid"].forEach((selector) => {
+    const grid = $(selector);
+    if (!grid) return;
+
+    grid.addEventListener("pointerover", (event) => {
+      /* Только курсор мыши: касания не должны давать hover-состояние */
+      if (event.pointerType !== "mouse") return;
+
+      const card = event.target instanceof Element ? event.target.closest(".card") : null;
+      if (!card || !grid.contains(card)) return;
+
+      /* Курсор уже «внутри» этой карточки — повторно не обрабатываем */
+      if (card.classList.contains("is-hovered")) return;
+
+      clearCardHover();
+      card.classList.add("is-hovered");
+    });
+
+    grid.addEventListener("pointerleave", (event) => {
+      if (event.pointerType !== "mouse") return;
+      clearCardHover();
+    });
+  });
+
+  /* Ушёл из окна браузера — гасим подсветку, чтобы карточка
+     не осталась «выплывшей» при возврате. */
+  document.addEventListener("mouseleave", clearCardHover);
+  window.addEventListener("blur", clearCardHover);
+}
+
+/* ============================================================================
    ИНИЦИАЛИЗАЦИЯ
    ========================================================================== */
 function init() {
@@ -2102,6 +2349,8 @@ function init() {
   /* --- Анимации: наблюдатель появления и состояние шапки --- */
   initReveal();
   initHeaderScroll();
+  /* --- Hover-эффект карточек (только для мыши) --- */
+  initCardHover();
 
   /* --- Первичная отрисовка --- */
   loadCart();
@@ -2115,6 +2364,12 @@ function init() {
   /* После восстановления способа доставки приводим блок адреса в нужное состояние */
   syncAddressBlock();
   renderCart();
+
+  /* --- Автоопределение города по IP ---
+     Запускаем сразу после первой отрисовки: интерфейс уже рабочий,
+     а город подставится в поле и тарифы пересчитаются, как только
+     придёт ответ (или сразу — на Владивосток, если запрос не прошёл). */
+  initBuyerCity(true);
 
   /* --- Делегирование кликов по товарам (каталог и новинки) --- */
   document.addEventListener("click", (event) => {
@@ -2273,6 +2528,18 @@ function init() {
     if (!(input instanceof HTMLInputElement)) return;
     const digits = input.value.replace(/\D/g, "").slice(0, 6);
     if (input.value !== digits) input.value = digits;
+    /* Индекс влияет на зону доставки — пересчитываем сразу */
+    renderCart();
+  });
+
+  /* Город и индекс: мгновенный пересчёт стоимости и сроков доставки
+     на каждое изменение, без перезагрузки страницы. */
+  $("#customerCity")?.addEventListener("input", () => {
+    renderCart();
+  });
+
+  $("#customerCity")?.addEventListener("change", () => {
+    renderCart();
   });
 
   /* --- Промокод --- */
