@@ -2083,9 +2083,18 @@ function initReveal() {
         /* Перестаём наблюдать сразу после появления — экономит ресурсы */
         observer.unobserve(node);
 
-        /* Снимаем will-change, когда анимация закончилась */
+        /* Когда анимация закончилась — снимаем всё, что мешает :hover:
+           будет ли браузер ставить inline-transform (некоторые расширения
+           и старые движки), он удаляется, а CSS-класс is-reveal-done
+           освобождает transform/transition-delay. */
         const delay = Number(node.dataset.revealDelay || 0);
-        window.setTimeout(() => node.classList.add("is-reveal-done"), 600 + delay);
+        window.setTimeout(() => {
+          node.classList.add("is-reveal-done");
+
+          /* Inline-transform сбрасываем явно только если он есть —
+             это единственный случай, когда он может перебивать :hover. */
+          if (node.style.transform) node.style.removeProperty("transform");
+        }, 600 + delay);
       });
     },
     {

@@ -2510,9 +2510,15 @@ legend {
   transform: translateY(0);
 }
 
-/* После появления снимаем will-change, чтобы не держать лишние слои */
+/* После появления полностью «отпускаем» элемент: снимаем transform,
+   transition и задержку каскада. Иначе отложенный transition-delay
+   продолжал бы влиять на transition при :hover, и карточка
+   поднималась бы с задержкой (а с inline-transform — вообще не поднималась). */
 .reveal-init.is-reveal-done {
   will-change: auto;
+  transform: none;
+  transition: none;
+  transition-delay: 0s;
 }
 
 /* Счётчик корзины в шапке — «пульсация» при добавлении товара */
@@ -2944,5 +2950,80 @@ legend {
 
   .search.is-open .search__field {
     display: block;
+  }
+}
+
+/* ============================================================================
+   HOVER КАРТОЧЕК КАТАЛОГА — ФИНАЛЬНЫЕ ПРАВИЛА (высокий приоритет)
+   ----------------------------------------------------------------------------
+   Блок стоит в самом конце файла и использует !important, чтобы перебивать
+   любые правила выше — в том числе остатки scroll-reveal анимации.
+
+   В разметке проекта сетка имеет класс .product-grid (id #productGrid и
+   #newGrid), а карточка — .card. Селекторы .catalog-grid .product-card
+   оставлены как алиасы: если разметку переименуют, правила продолжат
+   работать без правок.
+   ========================================================================== */
+@media (hover: hover) and (pointer: fine) {
+  .catalog-grid .product-card,
+  .product-grid .card {
+    transition:
+      transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.35s ease,
+      border-color 0.35s ease !important;
+    /* Задержка каскада от scroll-reveal не должна тормозить hover */
+    transition-delay: 0s !important;
+  }
+
+  .catalog-grid .product-card:hover,
+  .product-grid .card:hover {
+    transform: translateY(-10px) scale(1.035) !important;
+    z-index: 20 !important;
+    border-color: rgba(255, 255, 255, 0.3) !important;
+    box-shadow:
+      0 24px 48px -12px rgba(0, 0, 0, 0.9),
+      0 0 20px rgba(255, 255, 255, 0.08) !important;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   ГАРДЫ ПОСЛЕ HOVER-ПРАВИЛ
+   Блок выше использует !important и стоит в конце файла, поэтому при равной
+   важности перебивает более ранние @media (prefers-reduced-motion) и
+   @media (hover: none). Здесь возвращаем им приоритет.
+   ------------------------------------------------------------------------- */
+
+/* Уважаем системную настройку «уменьшить движение» */
+@media (prefers-reduced-motion: reduce) {
+  .catalog-grid .product-card,
+  .product-grid .card,
+  .catalog-grid .product-card:hover,
+  .product-grid .card:hover,
+  .catalog-grid .product-card:active,
+  .product-grid .card:active {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .catalog-grid .product-card:hover .card__media img,
+  .product-grid .card:hover .card__media img {
+    transform: none !important;
+  }
+}
+
+/* На тач-устройствах карточки не «залипают» увеличенными */
+@media (hover: none) {
+  .catalog-grid .product-card:hover,
+  .product-grid .card:hover,
+  .product-grid .card:active {
+    transform: none !important;
+    z-index: auto !important;
+    border-color: var(--color-border) !important;
+    box-shadow: none !important;
+  }
+
+  .product-grid .card:hover .card__media img,
+  .product-grid .card:active .card__media img {
+    transform: none !important;
   }
 }
