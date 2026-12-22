@@ -351,7 +351,18 @@ function createCard(product) {
   /* Обёртка: фото-кнопка + стрелки и точки для листания без открытия модалки.
      Стрелки вынесены из <button>, иначе получились бы кнопки внутри кнопки
      (невалидный HTML и поломанные клики). */
-  const media = el("div", { class: "card__media-wrap", dataset: { gallery: product.id, index: String(startIndex) } }, [mediaBtn]);
+  /* Начальный слайд: 0 при обычном рендере. Если вариантов нет —
+     тоже 0. Значение сразу кладём в data-slide-index, чтобы первый клик
+     по «›» переключил 0 → 1, а по «‹» — 0 → последний. */
+  const initialSlide = Number(startIndex) || 0;
+  const media = el(
+    "div",
+    {
+      class: "card__media-wrap",
+      dataset: { gallery: product.id, index: String(initialSlide), slideIndex: String(initialSlide) },
+    },
+    [mediaBtn]
+  );
 
   if (hasManyPhotos) {
     media.classList.add("has-gallery");
@@ -484,8 +495,12 @@ function showCardPhoto(card, product, index) {
 
   /* Циклическое листание: с последнего — на первое и наоборот */
   const total = images.length;
-  const next = ((index % total) + total) % total;
+  const requested = Number(index);
+  const safe = Number.isFinite(requested) ? Math.trunc(requested) : 0;
+  const next = ((safe % total) + total) % total;
   wrap.dataset.index = String(next);
+  /* Дублируем в slideIndex — так значение переживает смену разметки */
+  wrap.dataset.slideIndex = String(next);
 
   const img = wrap.querySelector("img");
   if (img) {
@@ -2310,11 +2325,23 @@ let galleryTouchStartY = null;
 /* Минимальное смещение пальца, чтобы считать это свайпом (не прокруткой). */
 const SWIPE_THRESHOLD = 40;
 
-/** Фото товара: массив images, а если его нет — хотя бы главное фото. */
+/**
+ * Фото товара для галереи — БЕЗ дубликатов.
+ *
+ * product.image обычно уже есть в product.images[0], поэтому просто
+ * конкатенировать нельзя: одно и то же фото стояло бы на индексах 0 и 1,
+ * и первый клик по стрелке «не срабатывал» (картинка визуально та же).
+ * Порядок сохраняем: сначала product.image, затем остальные фото.
+ */
 function getGalleryImages(product) {
-  const list = Array.isArray(product.images) && product.images.length ? product.images : [];
-  if (list.length) return list;
-  return product.image ? [product.image] : [];
+  const raw = Array.isArray(product.images) ? product.images : [];
+  const list = [...raw];
+
+  /* Главное фото добавляем только если его ещё нет в списке */
+  if (product.image && !list.includes(product.image)) list.unshift(product.image);
+
+  /* Убираем любые повторы, сохраняя порядок первого появления */
+  return list.filter((src, index) => src && list.indexOf(src) === index);
 }
 
 /**
@@ -3225,7 +3252,7 @@ function handleGridClick(event) {
 
   /* --- Листание фото прямо в карточке (без открытия модалки) --- */
   if (action === "card-prev" || action === "card-next" || action === "card-dot") {
-    /* Клик по стрелке не должен открывать карточку */
+    /* Клик по стрелке не должен открывать карточку и всплывать дальше */
     event.preventDefault();
     event.stopPropagation();
 
@@ -3235,7 +3262,13 @@ function handleGridClick(event) {
     const images = getGalleryImages(product);
     if (images.length < 2) return;
 
-    const current = Number(wrap.dataset.index) || 0;
+    /* Текущий слайд хранится в data-slide-index обёртки.
+       Значение всегда нормализуем: старые данные или перерисовка
+       не должны давать несуществующий индекс. */
+    const total = images.length;
+    const rawIndex = Number(wrap.dataset.slideIndex ?? wrap.dataset.index);
+    const current = Number.isFinite(rawIndex) ? ((Math.trunc(rawIndex) % total) + total) % total : 0;
+
     let next = current;
 
     if (action === "card-next") next = current + 1;
@@ -3822,6 +3855,38 @@ function init() {
     gallery.addEventListener("touchstart", onGalleryTouchStart, { passive: true });
     gallery.addEventListener("touchend", onGalleryTouchEnd, { passive: true });
   }
+
+  /* --- Стрелки и точки на карточках каталога ---
+     Гасим pointerdown/touchstart, чтобы касание не «уходило» в карточку
+     или в обработчик свайпа и первый тап срабатывал сразу. */
+  ["#productGrid", "#newGrid"].forEach((selector) => {
+    const grid = $(selector);
+    if (!grid) return;
+
+    grid.addEventListener(
+      "pointerdown",
+      (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+        const control = target.closest(".card__arrow, .card__dot");
+        if (!control) return;
+        event.stopPropagation();
+      },
+      true
+    );
+
+    grid.addEventListener(
+      "touchstart",
+      (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+        const control = target.closest(".card__arrow, .card__dot");
+        if (!control) return;
+        event.stopPropagation();
+      },
+      { passive: true, capture: true }
+    );
+  });
 
   /* --- Модальное окно --- */
   $("#productModal")?.addEventListener("click", (event) => {

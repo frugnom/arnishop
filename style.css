@@ -994,7 +994,8 @@ legend {
 .card__arrow {
   position: absolute;
   top: 50%;
-  z-index: 3;
+  /* Выше картинки (без z-index) и бейджа (.card__badge = 2) */
+  z-index: 6;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1010,6 +1011,10 @@ legend {
   font-size: 1rem;
   line-height: 1;
   cursor: pointer;
+  /* Кнопка всегда принимает тап, даже если родитель что-то перекрывает */
+  pointer-events: auto;
+  visibility: visible;
+  -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   transition:
     opacity 0.24s var(--ease-out-premium),
@@ -1035,7 +1040,7 @@ legend {
   position: absolute;
   left: 50%;
   bottom: 8px;
-  z-index: 3;
+  z-index: 6;
   display: flex;
   gap: 4px;
   padding: 4px 8px;
@@ -1044,9 +1049,12 @@ legend {
   background: rgba(20, 20, 23, 0.7);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+  pointer-events: auto;
+  visibility: visible;
 }
 
 .card__dot {
+  position: relative;
   width: 5px;
   height: 5px;
   padding: 0;
@@ -1054,7 +1062,11 @@ legend {
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.35);
   cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
+  /* Увеличиваем зону касания, не меняя вид точки */
+  box-shadow: 0 0 0 6px rgba(0, 0, 0, 0);
   transition:
     background 0.2s var(--ease-out-premium),
     width 0.2s var(--ease-out-premium);
@@ -1078,6 +1090,18 @@ legend {
   .card:focus-within .card__arrow,
   .card:focus-within .card__dots {
     opacity: 1;
+  }
+}
+
+/* На сенсорных экранах стрелки видны сразу и принимают первый тап.
+   Проверяем и (hover: none), и ширину — некоторые «гибридные»
+   устройства сообщают (hover: hover) даже при работе пальцем. */
+@media (hover: none), (max-width: 768px) {
+  .card__arrow,
+  .card__dots {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
   }
 }
 
@@ -2457,7 +2481,8 @@ legend {
 .gallery__arrow {
   position: absolute;
   top: 50%;
-  z-index: 2;
+  /* Выше фото и бейджа — стрелка всегда сверху */
+  z-index: 6;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2473,6 +2498,9 @@ legend {
   font-size: 1.375rem;
   line-height: 1;
   cursor: pointer;
+  pointer-events: auto;
+  visibility: visible;
+  -webkit-tap-highlight-color: transparent;
   transition:
     background 0.24s var(--ease-out-premium),
     border-color 0.24s var(--ease-out-premium),
