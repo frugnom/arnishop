@@ -368,18 +368,25 @@ legend {
 
 /* ------------------------------ ЛОГОТИП ---------------------------------- */
 .logo {
-  display: inline-block;
-  font-size: 1.25rem;
-  font-weight: 800;
-  letter-spacing: var(--tracking-logo);
-  line-height: 1;
-  text-transform: uppercase;
-  color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
+  line-height: 0;
   transition: opacity var(--t-fast);
 }
 
 .logo:hover {
   opacity: 0.75;
+}
+
+/* Логотип-картинка. Фон логотипа — чёрный (#040404), поэтому
+   mix-blend-mode: lighten гасит его в фон шапки: чёрное становится
+   прозрачным, белая графика остаётся. Работает и в тёмной карточке героя. */
+.site-logo {
+  display: block;
+  width: auto;
+  height: 36px;
+  object-fit: contain;
+  mix-blend-mode: lighten;
 }
 
 /* ------------------------------ ШАПКА ------------------------------------ */
@@ -728,26 +735,40 @@ legend {
   background: var(--color-surface);
 }
 
-.hero__media img {
-  width: 100%;
-  height: auto;
+/* Карточка бренда на первом экране — вместо иллюстрации-заглушки.
+   Скругление и рамка те же, что у карточек товаров. */
+.hero-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  padding: clamp(24px, 5vw, 56px);
+  background: #0c0c0f;
+  border: 1px solid #242429;
+  /* Скругление карточки товара — задаём явно, чтобы не зависеть от порядка правил */
+  border-radius: var(--radius-lg);
+  /* Мягкая подсветка вглубь карточки, чтобы фон не выглядел плоским */
+  background-image: radial-gradient(
+    ellipse at 50% 40%,
+    rgba(255, 255, 255, 0.045),
+    transparent 65%
+  );
 }
 
-.hero__tag {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  padding: 7px 14px;
-  border-radius: var(--radius-pill);
-  background: rgba(9, 9, 11, 0.72);
-  border: 1px solid var(--color-border);
-  color: var(--color-text);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  backdrop-filter: blur(6px);
+.hero-brand-logo {
+  display: block;
+  width: auto;
+  max-width: 75%;
+  height: auto;
+  mix-blend-mode: lighten;
+  transition: transform 0.45s var(--ease), opacity var(--t-fast);
+  will-change: transform;
 }
+
+.hero-brand:hover .hero-brand-logo {
+  transform: scale(1.04);
+}
+
 
 /* ------------------------------ СЕКЦИИ ----------------------------------- */
 .section {
@@ -1589,6 +1610,14 @@ legend {
 
 .footer__tg:hover {
   color: var(--color-tg-hover) !important;
+}
+
+.footer-logo {
+  display: block;
+  width: auto;
+  height: 44px;
+  object-fit: contain;
+  mix-blend-mode: lighten;
 }
 
 .footer__note {
@@ -4049,6 +4078,24 @@ legend {
     --header-h: 60px;
   }
 
+  /* Логотип в шапке на телефонах компактнее */
+  .site-logo {
+    height: 30px;
+  }
+
+  .hero-brand {
+    aspect-ratio: 3 / 2;
+    padding: 20px;
+  }
+
+  .hero-brand-logo {
+    max-width: 68%;
+  }
+
+  .footer-logo {
+    height: 38px;
+  }
+
   /* Отзывы на телефоне — по одной в ряд, сводка в одну колонку */
   .reviews-grid {
     grid-template-columns: 1fr;
@@ -4367,6 +4414,11 @@ legend {
   .product-grid .card:hover .card__media img {
     transform: none !important;
   }
+
+  /* Логотип в карточке бренда не увеличивается при наведении */
+  .hero-brand:hover .hero-brand-logo {
+    transform: none !important;
+  }
 }
 
 /* На тач-устройствах карточки не «залипают» увеличенными */
@@ -4385,5 +4437,9 @@ legend {
   .product-grid .card:hover .card__media img,
   .product-grid .card:active .card__media img {
     transform: none !important;
+  }
+
+  .hero-brand:hover .hero-brand-logo {
+    transform: none;
   }
 }
