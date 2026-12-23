@@ -37,7 +37,15 @@ export const TELEGRAM_URL = `https://t.me/${TELEGRAM_USERNAME}`;
    Голый домен "https://workers.dev" не резолвится — запрос не дойдёт.
    -------------------------------------------------------------------------- */
 export const TG_API_BASE = "https://patient-salad-86ee.frugnom.workers.dev";
-export const TG_BOT_TOKEN = "9222595652:AAF3_dXUxvlMt8I6p0Kd8gMSpkDlraot0ZI";
+
+/* Токен бота здесь, в открытом клиентском коде, больше НЕ хранится.
+   Он зашит на стороне Cloudflare Worker (переменная окружения в панели
+   Cloudflare), и воркер сам подставляет его при пересылке в api.telegram.org.
+   Запрос из браузера выглядит так: {TG_API_BASE}/bot/sendMessage.
+   Оставлять токен в TG_BOT_TOKEN нельзя: любой посетитель может открыть
+   products.js и писать от имени бота. Пустая строка — это нормальное
+   рабочее состояние, отправка через воркер от этого не страдает. */
+export const TG_BOT_TOKEN = "";
 export const TG_CHAT_ID = "6883358050";
 
 /* ----------------------------------------------------------------------------

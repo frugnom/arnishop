@@ -187,9 +187,41 @@ function storageRemove(key) {
   }
 }
 
+/* Строковое значение без пробелов по краям; null/undefined → "". */
+function cleanValue(value) {
+  return String(value ?? "").trim();
+}
+
 /* ============================================================================
    ФОРМИРОВАНИЕ ССЫЛОК TELEGRAM
    ========================================================================== */
+
+/**
+ * Проверяет, можно ли отправлять сообщения через Telegram Bot API.
+ * Токен бота теперь живёт на стороне Cloudflare Worker, поэтому в браузере
+ * TG_BOT_TOKEN пустой — это норма, а не ошибка. Достаточно, чтобы был задан
+ * TG_API_BASE (адрес воркера). Токен в клиенте поддерживается как аварийный
+ * вариант: без воркера (например, с VPN) запрос уйдёт напрямую в api.telegram.org.
+ */
+function isTelegramDeliveryConfigured() {
+  return Boolean(cleanValue(TG_API_BASE)) || Boolean(cleanValue(TG_BOT_TOKEN));
+}
+
+/**
+ * Собирает адрес метода Telegram Bot API через Cloudflare Worker.
+ *
+ * Токена в браузере нет, поэтому путь получается вида
+ * https://patient-salad-86ee.frugnom.workers.dev/bot/sendMessage —
+ * воркер сам подставляет токен бота у себя на сервере и пересылает запрос
+ * в api.telegram.org. Если TG_BOT_TOKEN всё-таки задан, путь будет обычным:
+ * /bot<token>/sendMessage.
+ */
+function buildTelegramApiUrl(method) {
+  const base = cleanValue(TG_API_BASE).replace(/\/+$/, "");
+  const token = cleanValue(TG_BOT_TOKEN);
+  const path = token ? `bot${token}` : "bot";
+  return `${base}/${path}/${method}`;
+}
 
 /**
  * Экранирует пользовательские данные для parse_mode: "HTML".
@@ -1358,7 +1390,11 @@ async function readJsonSafe(response) {
  * Возвращает { channel, ok, error } — никогда не бросает исключений.
  */
 async function deliverOrderToTelegram(order) {
-  const url = `${TG_API_BASE}/bot${TG_BOT_TOKEN}/sendMessage`;
+  if (!isTelegramDeliveryConfigured()) {
+    return { channel: "telegram", ok: false, error: "Telegram не настроен" };
+  }
+
+  const url = buildTelegramApiUrl("sendMessage");
   const text = buildOrderMessageHtml(order);
 
   try {
@@ -1511,7 +1547,11 @@ function formatDateTime(date) {
 
 /** Канал Telegram для вопроса поддержки. */
 async function sendChatToTelegram(contact, question) {
-  const url = `${TG_API_BASE}/bot${TG_BOT_TOKEN}/sendMessage`;
+  if (!isTelegramDeliveryConfigured()) {
+    return { channel: "telegram", ok: false, error: "Telegram не настроен" };
+  }
+
+  const url = buildTelegramApiUrl("sendMessage");
 
   try {
     const response = await fetch(url, {
@@ -2022,8 +2062,12 @@ function buildReviewMessageText(review) {
 
 /** Канал Telegram. */
 async function sendReviewToTelegram(review) {
+  if (!isTelegramDeliveryConfigured()) {
+    return { channel: "telegram", ok: false, error: "Telegram не настроен" };
+  }
+
   try {
-    const response = await fetch(`${TG_API_BASE}/bot${TG_BOT_TOKEN}/sendMessage`, {
+    const response = await fetch(buildTelegramApiUrl("sendMessage"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
