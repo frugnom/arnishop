@@ -378,13 +378,13 @@ legend {
   opacity: 0.75;
 }
 
-/* Логотип-картинка. Фон логотипа — чёрный (#040404), поэтому
-   mix-blend-mode: lighten гасит его в фон шапки: чёрное становится
-   прозрачным, белая графика остаётся. Работает и в тёмной карточке героя. */
+/* Логотип-картинка в шапке (assets/logo-header.jpg — монограмма «AR»).
+   Фон логотипа — чёрный (#040404), поэтому mix-blend-mode: lighten гасит
+   его в фон шапки: чёрное становится прозрачным, белая графика остаётся. */
 .site-logo {
   display: block;
   width: auto;
-  height: 36px;
+  height: 34px;
   object-fit: contain;
   mix-blend-mode: lighten;
 }
@@ -4080,7 +4080,7 @@ legend {
 
   /* Логотип в шапке на телефонах компактнее */
   .site-logo {
-    height: 30px;
+    height: 28px;
   }
 
   .hero-brand {
