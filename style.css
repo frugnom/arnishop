@@ -1268,19 +1268,33 @@ legend {
 
 .card__buttons {
   display: flex;
+  align-items: center;
   gap: 8px;
+  /* Кнопки не должны вылезать за правый край карточки (у неё overflow: hidden) */
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
 }
 
 .card__buttons .btn--primary {
   flex: 1;
+  min-width: 0;
   padding: 0 12px;
   font-size: var(--fs-sm);
+  overflow: hidden;
 }
 
 .card__tg {
   width: 44px;
   padding: 0;
   flex: none;
+  flex-shrink: 0;
+}
+
+/* Подписи кнопки корзины: длинная на широких экранах, короткая на телефонах.
+   Переключаются в медиазапросах ниже. */
+.btn-label--short {
+  display: none;
 }
 
 .card__more {
@@ -4155,17 +4169,51 @@ legend {
     gap: 10px;
   }
 
+  /* Кнопки в карточке товара на телефонах -------------------------------
+     Голубая кнопка Telegram — ровный круг внутри карточки, корзина
+     занимает всё остальное место и не выталкивает её за правый край
+     (у карточки overflow: hidden — иначе круг просто срезался бы). */
   .card__buttons {
+    display: flex;
+    align-items: center;
     gap: 6px;
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
   }
 
   .card__buttons .btn--primary {
-    font-size: var(--fs-xs);
-    padding-inline: 10px;
+    flex: 1;
+    min-width: 0;
+    min-height: 34px;
+    padding: 8px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  /* На телефоне подпись короче — текст не переносится и не обрезается */
+  .btn-label--full {
+    display: none;
+  }
+
+  .btn-label--short {
+    display: inline;
   }
 
   .card__tg {
-    width: 40px;
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+    flex: 0 0 34px;
+    flex-shrink: 0;
+    border-radius: 50%;
+  }
+
+  .card__tg .icon {
+    width: 16px;
+    height: 16px;
   }
 
   .pills {

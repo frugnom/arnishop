@@ -478,7 +478,12 @@ function createCard(product) {
     class: "btn btn--primary",
     type: "button",
     dataset: { action: "add" },
-  }, ["Добавить в корзину"]);
+  }, [
+    /* Длинная и короткая подписи: CSS показывает нужную по ширине экрана,
+       чтобы на телефоне текст не выталкивал кнопку Telegram за край */
+    el("span", { class: "btn-label btn-label--full", text: "Добавить в корзину" }),
+    el("span", { class: "btn-label btn-label--short", text: "В корзину", "aria-hidden": "true" }),
+  ]);
 
   /* Кнопка «Купить в 1 клик» — компактная, с иконкой Telegram.
      Текст подписи доступен скринридерам через aria-label. */
